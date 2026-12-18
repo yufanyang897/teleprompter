@@ -1,7 +1,8 @@
 /**
- * 真·悬浮提词控制器
- * - Android 端：直接调用原生 FloatingTeleprompterService（SYSTEM_ALERT_WINDOW），可浮在抖音/快手/剪映/系统相机上方！
- * - 桌面浏览器端：优先调用 Document Picture-in-Picture API 真跨窗口悬浮，否则平滑降级为页内可拖拽浮窗。
+ * 真·悬浮提词控制器（全平台真跨 App 悬浮）
+ * - Android App：调用原生 FloatingTeleprompterService（SYSTEM_ALERT_WINDOW），浮于抖音/快手/剪映/相机上方
+ * - iPhone Safari：采用业界标准 Canvas -> Video 画中画 (Picture-in-Picture) 方案！开启后可直接切去抖音/快手/iPhone相机，悬浮窗持续置顶滚动，点画中画自带播放/暂停键即可控制滚动！
+ * - 桌面 Chrome/Edge：支持 Document Picture-in-Picture 或 Video PiP 跨窗口悬浮，否则降级页内悬浮窗
  */
 import { NativeBridge, isAndroidNative } from './bridge.js';
 
@@ -11,6 +12,11 @@ const SIZE_PRESETS = {
   lg: { widthDp: 345, heightDp: 270, label: '大号清晰' },
   wide: { widthDp: 360, heightDp: 165, label: '直播宽条' },
 };
+
+function isIOSDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
 
 export class FloatingController {
   constructor({ onToast }) {
@@ -23,6 +29,15 @@ export class FloatingController {
     this.webAnimId = null;
     this.pipWin = null;
     this.textColor = '#ffffff';
+
+    // iPhone / 浏览器 Canvas Video 画中画悬浮状态
+    this.vpipCanvas = null;
+    this.vpipCtx = null;
+    this.vpipVideo = null;
+    this.vpipAnimId = null;
+    this.vpipPlaying = false;
+    this.vpipOffset = 0;
+    this.vpipLines = [];
   }
 
   setScript(text) {
@@ -31,6 +46,9 @@ export class FloatingController {
     if (display) display.textContent = this.scriptText || '请先选择一条台词';
     if (isAndroidNative() && this.isRunning) {
       NativeBridge.updateFloating({ text: this.scriptText });
+    }
+    if (this.vpipCanvas) {
+      this.rebuildVpipLines();
     }
   }
 
@@ -59,12 +77,20 @@ export class FloatingController {
 
   async refreshPermissionBadge() {
     const el = document.getElementById('floatPermStatus');
+    const btn = document.getElementById('btnRequestOverlay');
     if (!el) return;
     if (!isAndroidNative()) {
-      el.textContent = '🌐 浏览器模式（支持画中画/页内悬浮）';
-      el.className = 'text-[11px] text-[#60a5fa]';
+      if (btn) btn.classList.add('hidden');
+      if (isIOSDevice()) {
+        el.textContent = '🍎 iPhone 画中画悬浮模式：开启后可浮于抖音/快手/相机上方';
+        el.className = 'text-[11px] text-emerald-400';
+      } else {
+        el.textContent = '🌐 浏览器画中画模式：支持跨窗口悬浮提词';
+        el.className = 'text-[11px] text-[#60a5fa]';
+      }
       return;
     }
+    if (btn) btn.classList.remove('hidden');
     const { granted } = await NativeBridge.checkOverlayPermission();
     if (granted) {
       el.textContent = '✅ 系统悬浮窗权限已授予，可浮于任意 App 上方';
@@ -86,6 +112,7 @@ export class FloatingController {
   async start() {
     const cfg = this.getConfig();
 
+    // 1. Android 原生系统悬浮窗
     if (isAndroidNative()) {
       const perm = await NativeBridge.checkOverlayPermission();
       if (!perm.granted) {
@@ -104,8 +131,8 @@ export class FloatingController {
       return false;
     }
 
-    // 桌面 Chrome/Edge 支持真正的 Document Picture-in-Picture 跨应用悬浮窗
-    if (window.documentPictureInPicture?.requestWindow) {
+    // 2. 桌面 Chrome/Edge 优先用 Document Picture-in-Picture
+    if (!isIOSDevice() && window.documentPictureInPicture?.requestWindow) {
       try {
         await this.openDocumentPiP(cfg);
         this.isRunning = true;
@@ -114,7 +141,20 @@ export class FloatingController {
       } catch {}
     }
 
-    // 页内悬浮窗降级
+    // 3. iPhone Safari & 通用浏览器：真·Video 画中画 (PiP) 跨 App 悬浮提词！
+    try {
+      const pipOk = await this.openCanvasVideoPiP(cfg);
+      if (pipOk) {
+        this.isRunning = true;
+        this.updateStartBtn();
+        this.onToast?.('🍎 画中画悬浮已开启！直接切回桌面打开抖音/相机，点画中画暂停键可控制滚动');
+        return true;
+      }
+    } catch (err) {
+      console.warn('Video PiP fallback:', err);
+    }
+
+    // 4. 最后兜底：页内可拖拽浮窗
     this.openWebFallbackWindow(cfg);
     this.isRunning = true;
     this.updateStartBtn();
@@ -130,6 +170,8 @@ export class FloatingController {
       try { this.pipWin.close(); } catch {}
       this.pipWin = null;
     }
+    this.stopCanvasVideoPiP();
+
     this.webPlaying = false;
     if (this.webAnimId) {
       cancelAnimationFrame(this.webAnimId);
@@ -152,6 +194,9 @@ export class FloatingController {
     if (fontVal) fontVal.textContent = `${cfg.fontSize}px`;
     if (opVal) opVal.textContent = `${cfg.opacity}%`;
 
+    if (this.vpipCanvas) {
+      this.rebuildVpipLines();
+    }
     if (isAndroidNative() && this.isRunning) {
       await NativeBridge.updateFloating({
         fontSize: cfg.fontSize,
@@ -163,14 +208,13 @@ export class FloatingController {
   }
 
   async launchCompanionApp(appKey) {
-    // 若还没开悬浮窗，先一键自动打开悬浮窗再拉起目标拍摄 App！
     if (!this.isRunning) {
       const ok = await this.start();
       if (!ok) return;
     }
     const res = await NativeBridge.launchExternalApp(appKey);
     if (!res?.launched) {
-      this.onToast?.('⚠️ 未检测到该应用，请手动切到目标拍摄 App（悬浮窗会保持置顶）');
+      this.onToast?.('💡 请直接手动切到抖音 / 快手 / 相机，画中画悬浮窗会保持置顶');
     }
   }
 
@@ -178,6 +222,199 @@ export class FloatingController {
     const btn = document.getElementById('floatStartBtn');
     if (!btn) return;
     btn.textContent = this.isRunning ? '⏹ 关闭悬浮窗' : '🫧 开始悬浮提词';
+  }
+
+  // ==================== iPhone Safari 真·画中画悬浮提词 ====================
+
+  rebuildVpipLines() {
+    if (!this.vpipCtx || !this.vpipCanvas) return;
+    const cfg = this.getConfig();
+    const cw = this.vpipCanvas.width;
+    const fontPx = Math.round(cfg.fontSize * 1.9);
+    const maxW = cw - 56;
+    this.vpipCtx.font = `600 ${fontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+
+    const paragraphs = String(cfg.text || '请先选择台词').split('\n');
+    const lines = [];
+    for (const para of paragraphs) {
+      if (!para) {
+        lines.push('');
+        continue;
+      }
+      let cur = '';
+      for (const ch of para) {
+        const next = cur + ch;
+        if (this.vpipCtx.measureText(next).width > maxW && cur) {
+          lines.push(cur);
+          cur = ch;
+        } else {
+          cur = next;
+        }
+      }
+      if (cur) lines.push(cur);
+    }
+    this.vpipLines = lines;
+  }
+
+  async openCanvasVideoPiP(cfg) {
+    if (!HTMLCanvasElement.prototype.captureStream) return false;
+
+    this.stopCanvasVideoPiP();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 340;
+    this.vpipCanvas = canvas;
+    this.vpipCtx = canvas.getContext('2d');
+    this.vpipOffset = 0;
+    this.vpipPlaying = true;
+    this.rebuildVpipLines();
+
+    // 先画首帧，确保视频流有画面
+    this.drawVpipFrame(0);
+
+    const stream = canvas.captureStream(30);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;right:0';
+    video.srcObject = stream;
+    document.body.appendChild(video);
+    this.vpipVideo = video;
+
+    // 监听 iPhone 画中画自带的播放/暂停按钮，同步控制滚词！
+    video.addEventListener('pause', () => {
+      this.vpipPlaying = false;
+    });
+    video.addEventListener('play', () => {
+      this.vpipPlaying = true;
+    });
+    video.addEventListener('leavepictureinpicture', () => {
+      this.isRunning = false;
+      this.stopCanvasVideoPiP();
+      this.updateStartBtn();
+    });
+    video.addEventListener('webkitpresentationmodechanged', () => {
+      if (video.webkitPresentationMode !== 'picture-in-picture' && this.isRunning) {
+        this.isRunning = false;
+        this.stopCanvasVideoPiP();
+        this.updateStartBtn();
+      }
+    });
+
+    // 启动 Canvas 30fps 滚词循环
+    let last = performance.now();
+    const tick = (ts) => {
+      if (!this.vpipCanvas) return;
+      const dt = Math.min(0.1, (ts - last) / 1000);
+      last = ts;
+      this.drawVpipFrame(dt);
+      this.vpipAnimId = requestAnimationFrame(tick);
+    };
+    this.vpipAnimId = requestAnimationFrame(tick);
+
+    await video.play();
+
+    if (typeof video.webkitSetPresentationMode === 'function' &&
+        typeof video.webkitSupportsPresentationMode === 'function' &&
+        video.webkitSupportsPresentationMode('picture-in-picture')) {
+      video.webkitSetPresentationMode('picture-in-picture');
+      return true;
+    }
+
+    if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
+      await video.requestPictureInPicture();
+      return true;
+    }
+
+    this.stopCanvasVideoPiP();
+    return false;
+  }
+
+  drawVpipFrame(dt) {
+    const ctx = this.vpipCtx;
+    const canvas = this.vpipCanvas;
+    if (!ctx || !canvas) return;
+    const cw = canvas.width;
+    const ch = canvas.height;
+    const cfg = this.getConfig();
+    const fontPx = Math.round(cfg.fontSize * 1.9);
+    const lineH = Math.round(fontPx * 1.48);
+
+    if (this.vpipPlaying && dt > 0) {
+      this.vpipOffset += cfg.speed * 52 * dt;
+      const maxScroll = Math.max(0, this.vpipLines.length * lineH + 100);
+      if (this.vpipOffset > maxScroll) this.vpipOffset = 0; // 循环回顶，方便反复拍摄
+    }
+
+    // 深色演播室背景
+    ctx.fillStyle = '#090b1a';
+    ctx.fillRect(0, 0, cw, ch);
+
+    // 蓝紫阅读参考线
+    const guideY = Math.round(ch * 0.34);
+    ctx.fillStyle = 'rgba(68, 124, 255, 0.55)';
+    ctx.fillRect(18, guideY, cw - 36, 2);
+
+    ctx.save();
+    if (cfg.mirror) {
+      ctx.translate(cw, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.font = `600 ${fontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    const startY = guideY + 12 - this.vpipOffset;
+    for (let i = 0; i < this.vpipLines.length; i++) {
+      const y = startY + i * lineH;
+      if (y < -lineH || y > ch + lineH) continue;
+      // 接近阅读线的行纯白高亮，其他行略柔和
+      const dist = Math.abs(y - guideY);
+      ctx.fillStyle = dist < lineH * 0.9 ? '#ffffff' : 'rgba(255, 255, 255, 0.68)';
+      ctx.fillText(this.vpipLines[i], cw / 2, y);
+    }
+    ctx.restore();
+
+    // 顶部与底部柔焦渐隐
+    const topG = ctx.createLinearGradient(0, 0, 0, 48);
+    topG.addColorStop(0, 'rgba(9,11,26,0.95)');
+    topG.addColorStop(1, 'rgba(9,11,26,0)');
+    ctx.fillStyle = topG;
+    ctx.fillRect(0, 0, cw, 48);
+
+    const botG = ctx.createLinearGradient(0, ch - 48, 0, ch);
+    botG.addColorStop(0, 'rgba(9,11,26,0)');
+    botG.addColorStop(1, 'rgba(9,11,26,0.95)');
+    ctx.fillStyle = botG;
+    ctx.fillRect(0, ch - 48, cw, 48);
+  }
+
+  stopCanvasVideoPiP() {
+    this.vpipPlaying = false;
+    if (this.vpipAnimId) {
+      cancelAnimationFrame(this.vpipAnimId);
+      this.vpipAnimId = null;
+    }
+    if (document.pictureInPictureElement && document.pictureInPictureElement === this.vpipVideo) {
+      document.exitPictureInPicture().catch(() => {});
+    }
+    if (this.vpipVideo) {
+      try {
+        if (typeof this.vpipVideo.webkitSetPresentationMode === 'function' &&
+            this.vpipVideo.webkitPresentationMode === 'picture-in-picture') {
+          this.vpipVideo.webkitSetPresentationMode('inline');
+        }
+        this.vpipVideo.pause();
+        this.vpipVideo.srcObject?.getTracks()?.forEach((t) => t.stop());
+        this.vpipVideo.remove();
+      } catch {}
+      this.vpipVideo = null;
+    }
+    this.vpipCanvas = null;
+    this.vpipCtx = null;
   }
 
   async openDocumentPiP(cfg) {
@@ -248,7 +485,6 @@ export class FloatingController {
     };
     this.webAnimId = requestAnimationFrame(step);
 
-    // 拖拽支持
     const header = document.getElementById('floatWinHeader');
     if (header) {
       header.onpointerdown = (e) => {

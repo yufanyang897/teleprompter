@@ -64,12 +64,10 @@ export const REAL_AVATARS = {
 };
 
 export function pickSupportedVideoMime() {
-  const candidates = [
-    'video/webm;codecs=vp8,opus',
-    'video/webm;codecs=vp9,opus',
-    'video/webm',
-    'video/mp4',
-  ];
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const candidates = isIOS
+    ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
+    : ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
   for (const m of candidates) {
     try {
       if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) return m;
@@ -391,6 +389,9 @@ export class DigitalHumanController {
   async speak({ text, rate = 1.0, engine = 'native', voice = '', autoRecord = false }) {
     if (!text || !text.trim()) throw new Error('请输入要播报的文案');
     this.stop();
+
+    // iOS Safari 必须在用户点击手势同步阶段提前解锁 AudioContext
+    this.ensureAudioGraph();
 
     this.speakingText = text.trim();
     this.estDurationSec = Math.max(2, this.speakingText.length / (4.2 * (Number(rate) || 1)));

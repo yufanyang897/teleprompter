@@ -115,9 +115,22 @@ export const NativeBridge = {
     return await TeleprompterNative.synthesizeNativeTts({ text, rate });
   },
 
-  // ---- 保存视频到 Android 系统相册 ----
+  // ---- 保存视频到系统相册（Android MediaStore / iPhone 分享面板「存储视频」 / 浏览器下载） ----
   async saveVideoToGallery(blob, filename) {
     if (!isAndroidNative()) {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (isIOS && navigator.share && navigator.canShare) {
+        try {
+          const mime = blob.type || (filename.endsWith('.mp4') ? 'video/mp4' : 'video/webm');
+          const file = new File([blob], filename, { type: mime });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: filename });
+            return { saved: true, path: 'iPhone 分享菜单（点击「存储视频」存入相册）' };
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return { saved: false, path: '已取消' };
+        }
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
