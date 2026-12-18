@@ -1,0 +1,78 @@
+name: Build iOS Native IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios/**'
+      - 'src/**'
+      - 'package.json'
+      - '.github/workflows/build-ios-ipa.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build web bundle & sync iOS
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios/App
+        run: pod install --repo-update
+
+      - name: Build unsigned iOS Release .app (Xcode)
+        working-directory: ios/App
+        run: |
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            clean build
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -qry XingGong-Teleprompter-iOS-v2.2.0.ipa Payload
+          ls -lh XingGong-Teleprompter-iOS-v2.2.0.ipa
+
+      - name: Upload IPA Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XingGong-Teleprompter-iOS-v2.2.0
+          path: XingGong-Teleprompter-iOS-v2.2.0.ipa
+
+      - name: Publish iOS IPA to GitHub Release v2.2.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v2.2.0 >/dev/null 2>&1; then
+            gh release upload v2.2.0 XingGong-Teleprompter-iOS-v2.2.0.ipa --clobber
+          else
+            gh release create v2.2.0 XingGong-Teleprompter-iOS-v2.2.0.ipa \
+              --title "星宫提词器 v2.2.0 (iOS 原生 IPA)" \
+              --notes "iOS 原生 App：内置剪映同款 AVPictureInPictureController 画中画悬浮提词、原生语音跟读、原生离线 TTS 与照片相册直存。"
+          fi
