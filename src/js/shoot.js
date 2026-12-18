@@ -8,6 +8,7 @@
 import { NativeBridge } from './bridge.js';
 import { VoiceFollowEngine, renderHighlightedScript } from './voiceFollow.js';
 import { pickSupportedVideoMime } from './digitalHuman.js';
+import { WakeLock } from './wakelock.js';
 
 const FILTERS = [
   { key: 'none', name: '原画', cls: 'cam-filter-none' },
@@ -44,6 +45,8 @@ export class ShootController {
     this.lastTs = 0;
     this.recStartAt = 0;
     this.recTimerId = null;
+    this.textColor = '#ffffff';
+    this.touchBound = false;
 
     this.voiceEngine = new VoiceFollowEngine({
       onMatch: (rawIdx) => this.handleVoiceMatch(rawIdx),
@@ -87,7 +90,80 @@ export class ShootController {
     }
   }
 
+  setTextColor(hex) {
+    this.textColor = hex || '#ffffff';
+    const el = document.getElementById('shootTextDisplay');
+    if (el) el.style.color = this.textColor;
+  }
+
+  bindTouchInteractions() {
+    if (this.touchBound) return;
+    this.touchBound = true;
+
+    // 1. 手指在台词区上下滑动微调位置（念错随时滑回重读）
+    const viewport = document.getElementById('shootTextViewport');
+    if (viewport) {
+      let dragging = false;
+      let startY = 0;
+      let startOffset = 0;
+      let wasPlaying = false;
+
+      viewport.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        startY = e.clientY;
+        startOffset = this.scrollOffset;
+        wasPlaying = this.isPlaying;
+        if (wasPlaying) this.stopScroll();
+        viewport.setPointerCapture?.(e.pointerId);
+      });
+      viewport.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dy = startY - e.clientY;
+        const textEl = document.getElementById('shootTextDisplay');
+        const maxScroll = Math.max(0, (textEl?.scrollHeight || 0) - viewport.clientHeight + 48);
+        this.scrollOffset = Math.max(0, Math.min(maxScroll, startOffset + dy));
+        this.applyScrollTransform();
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (wasPlaying) this.startScroll();
+      };
+      viewport.addEventListener('pointerup', endDrag);
+      viewport.addEventListener('pointercancel', endDrag);
+    }
+
+    // 2. 拖动提词框顶部手柄自由调整上下位置（贴近手机摄像头）
+    const dragBar = document.getElementById('shootDragBar');
+    const overlay = document.getElementById('shootOverlay');
+    const stage = overlay?.parentElement;
+    if (dragBar && overlay && stage) {
+      let moving = false;
+      let startY = 0;
+      let startTop = 12;
+
+      dragBar.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        moving = true;
+        startY = e.clientY;
+        startTop = overlay.offsetTop;
+        dragBar.setPointerCapture?.(e.pointerId);
+      });
+      dragBar.addEventListener('pointermove', (e) => {
+        if (!moving) return;
+        const maxTop = Math.max(12, stage.clientHeight - overlay.offsetHeight - 12);
+        const nextTop = Math.max(8, Math.min(maxTop, startTop + (e.clientY - startY)));
+        overlay.style.top = `${nextTop}px`;
+      });
+      const endMove = () => { moving = false; };
+      dragBar.addEventListener('pointerup', endMove);
+      dragBar.addEventListener('pointercancel', endMove);
+    }
+  }
+
   async startCamera() {
+    this.bindTouchInteractions();
+    WakeLock.enable();
     if (this.stream) return true;
     await NativeBridge.requestMediaPermissions();
     const video = document.getElementById('cameraVideo');
@@ -117,6 +193,7 @@ export class ShootController {
   }
 
   stopCamera() {
+    WakeLock.disable();
     this.stopScroll();
     if (this.voiceFollowOn) this.toggleVoiceFollow(false);
     if (this.isRecording) this.stopRecording();
@@ -250,14 +327,22 @@ export class ShootController {
   updateStyle() {
     const textEl = document.getElementById('shootTextDisplay');
     const overlay = document.getElementById('shootOverlay');
+    const viewport = document.getElementById('shootTextViewport');
     const fs = document.getElementById('shootFontSize');
     const sp = document.getElementById('shootSpeed');
     const op = document.getElementById('shootOpacity');
+    const bh = document.getElementById('shootBoxHeight');
     if (textEl && fs) textEl.style.fontSize = `${fs.value}px`;
+    if (textEl) textEl.style.color = this.textColor;
     if (fs) document.getElementById('shootFontVal').textContent = `${fs.value}px`;
     if (sp) document.getElementById('shootSpeedVal').textContent = `${sp.value}x`;
     if (overlay && op) overlay.style.backgroundColor = `rgba(6, 6, 18, ${Number(op.value) / 100})`;
     if (op) document.getElementById('shootOpacityVal').textContent = `${op.value}%`;
+    if (viewport && bh) viewport.style.height = `${bh.value}px`;
+    if (bh) {
+      const valEl = document.getElementById('shootHeightVal');
+      if (valEl) valEl.textContent = `${bh.value}px`;
+    }
     this.emitStatus();
   }
 

@@ -25,6 +25,18 @@ function esc(str) {
   return d.innerHTML;
 }
 
+/** 按正常中文口播语速（约 220 字/分钟）估算朗读时长 */
+function formatSpeakDuration(text) {
+  const clean = String(text || '').replace(/\s+/g, '');
+  const len = clean.length;
+  if (len === 0) return '0 字 · 0 秒';
+  const sec = Math.max(1, Math.round((len / 220) * 60));
+  if (sec < 60) return `${len} 字 · 约 ${sec} 秒`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${len} 字 · 约 ${m}分${s > 0 ? s + '秒' : ''}`;
+}
+
 let toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById('toastBox');
@@ -128,9 +140,9 @@ function initApp() {
       return;
     }
 
-    // 在其他页面时，若系统悬浮窗开着，直接转发到原生悬浮窗
+    // 在其他页面时，若悬浮窗开着（含 Android 原生悬浮窗 & iPhone 画中画悬浮窗），直接转发控制
     if (floatCtrl.isRunning) {
-      NativeBridge.controlFloating(action);
+      floatCtrl.handleRemoteAction(action);
     }
   }
 
@@ -220,9 +232,9 @@ function initApp() {
           </div>
           <div class="text-white/45 text-[11px] leading-relaxed line3">${esc(s.content)}</div>
         </div>
-        <div class="flex items-center justify-between mt-2 pt-2 border-t border-white/[0.05] text-[10px] text-white/30">
+        <div class="flex items-center justify-between mt-2 pt-2 border-t border-white/[0.05] text-[10px] text-white/35">
           <span>${esc(s.date || '')}</span>
-          <span>${(s.content || '').length} 字</span>
+          <span class="text-[#60a5fa]/85">${formatSpeakDuration(s.content)}</span>
         </div>
       </div>`;
   }
@@ -259,7 +271,10 @@ function initApp() {
     editingScriptId = scriptObj ? scriptObj.id : null;
     document.getElementById('scriptModalTitle').textContent = scriptObj ? '编辑台词' : '新建台词';
     document.getElementById('editScriptTitle').value = scriptObj ? scriptObj.title : '';
-    document.getElementById('editScriptContent').value = scriptObj ? scriptObj.content : '';
+    const content = scriptObj ? scriptObj.content : '';
+    document.getElementById('editScriptContent').value = content;
+    const metaEl = document.getElementById('editScriptMeta');
+    if (metaEl) metaEl.textContent = formatSpeakDuration(content);
     document.getElementById('scriptModal').classList.add('show');
   }
 
@@ -455,6 +470,19 @@ function initApp() {
     document.getElementById('prefSpeedVal').textContent = `${prefs.speed ?? 1.5}x`;
   }
 
+  function applyTextColorEverywhere(colorHex) {
+    prefs.textColor = colorHex || '#ffffff';
+    Storage.savePrefs(prefs);
+    shootCtrl.setTextColor(prefs.textColor);
+    fullCtrl.setTextColor(prefs.textColor);
+    floatCtrl.setTextColor(prefs.textColor);
+    document.querySelectorAll('.text-color-dot').forEach((btn) => {
+      const isActive = btn.getAttribute('data-color') === prefs.textColor;
+      btn.classList.toggle('border-[#447cff]', isActive);
+      btn.classList.toggle('border-white/20', !isActive);
+    });
+  }
+
   function applyPrefsToControls() {
     const fs = prefs.fontSize ?? 20;
     const sp = prefs.speed ?? 1.5;
@@ -468,6 +496,7 @@ function initApp() {
     if (flf) flf.value = String(fs);
     if (fls) fls.value = String(sp);
     if (fus) fus.value = String(sp);
+    applyTextColorEverywhere(prefs.textColor || '#ffffff');
     shootCtrl.updateStyle();
     fullCtrl.updateStyle();
     floatCtrl.syncLiveConfig();
@@ -595,6 +624,36 @@ function initApp() {
   });
 
   document.getElementById('btnNewScriptHome').onclick = () => openScriptModal(null);
+  document.getElementById('btnPasteScript').onclick = async () => {
+    try {
+      const clip = (await navigator.clipboard.readText()).trim();
+      if (!clip) return showToast('⚠️ 剪贴板为空');
+      const saved = addOrUpdateScript(clip.slice(0, 14), clip);
+      if (saved) showToast(`📋 已从剪贴板新建台词（${formatSpeakDuration(clip)}）`);
+    } catch {
+      showToast('⚠️ 无法读取剪贴板，请点「＋ 新建」手动粘贴');
+      openScriptModal(null);
+    }
+  };
+  document.getElementById('btnImportTxt').onclick = () => document.getElementById('txtImportInput').click();
+  document.getElementById('txtImportInput').onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const content = (await file.text()).trim();
+      const title = file.name.replace(/\.[^.]+$/, '');
+      if (addOrUpdateScript(title, content)) {
+        showToast(`📄 已导入「${title}」（${formatSpeakDuration(content)}）`);
+      }
+    } catch {
+      showToast('❌ 读取文本文件失败');
+    }
+    e.target.value = '';
+  };
+  document.getElementById('editScriptContent').oninput = (e) => {
+    const metaEl = document.getElementById('editScriptMeta');
+    if (metaEl) metaEl.textContent = formatSpeakDuration(e.target.value);
+  };
   document.getElementById('btnNewScriptSelect').onclick = () => openScriptModal(null);
   document.getElementById('btnCloseScriptModal').onclick = closeScriptModal;
   document.getElementById('btnCancelScript').onclick = closeScriptModal;
@@ -667,8 +726,15 @@ function initApp() {
   document.getElementById('playPauseBtn').onclick = () => shootCtrl.togglePlayPause();
   document.getElementById('btnShootReset').onclick = () => shootCtrl.resetScroll();
   document.getElementById('btnShootMirror').onclick = () => shootCtrl.toggleMirror();
-  ['shootFontSize', 'shootSpeed', 'shootOpacity'].forEach((id) => {
-    document.getElementById(id).oninput = () => shootCtrl.updateStyle();
+  ['shootFontSize', 'shootSpeed', 'shootOpacity', 'shootBoxHeight'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.oninput = () => shootCtrl.updateStyle();
+  });
+  document.querySelectorAll('.text-color-dot').forEach((btn) => {
+    btn.onclick = () => {
+      applyTextColorEverywhere(btn.getAttribute('data-color'));
+      showToast('🎨 已切换提词文字颜色');
+    };
   });
 
   // 6. 悬浮提词交互
@@ -706,6 +772,7 @@ function initApp() {
     goBack();
   };
   document.getElementById('fullVoiceBtn').onclick = () => fullCtrl.toggleVoiceFollow();
+  document.getElementById('btnFullRotate').onclick = () => fullCtrl.toggleLandscape();
   document.getElementById('btnFullBrowserMode').onclick = () => fullCtrl.toggleBrowserFullscreen();
   document.getElementById('fullStartBtn').onclick = () => fullCtrl.togglePlay();
   document.getElementById('btnFullReset').onclick = () => fullCtrl.reset();
@@ -1240,4 +1307,9 @@ function initApp() {
   applyPrefsToControls();
   remoteCtrl.initListeners();
   remoteCtrl.setHardwareKeys(prefs.hardwareKey !== false);
+
+  // 注册 Service Worker，支持添加到 iPhone/Android 主屏幕后离线秒开
+  if ('serviceWorker' in navigator && !isAndroidNative()) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }

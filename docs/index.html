@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-180.png" />
-  <script type="module" crossorigin src="./assets/index-dQjsJ7Cm.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D2uzd-bZ.css">
+  <script type="module" crossorigin src="./assets/index-gAIvPxJ5.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-aBARbFOP.css">
 </head>
 <body>
 <div class="app-shell">
@@ -106,7 +106,10 @@
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-white text-[15px] font-bold">📋 我的台词</h2>
             <div class="flex items-center gap-1.5">
-              <button id="btnNewScriptHome" class="text-[11px] px-3 py-1.5 rounded-full glass-sm text-white/85 btn-press">＋ 新建台词</button>
+              <input type="file" id="txtImportInput" accept=".txt,.md,text/plain" class="hidden" />
+              <button id="btnPasteScript" class="text-[11px] px-2.5 py-1.5 rounded-full glass-sm text-[#60a5fa] btn-press" title="从剪贴板一键新建">📋 粘贴</button>
+              <button id="btnImportTxt" class="text-[11px] px-2.5 py-1.5 rounded-full glass-sm text-white/75 btn-press" title="导入TXT文件">📄 导入</button>
+              <button id="btnNewScriptHome" class="text-[11px] px-2.5 py-1.5 rounded-full glass-sm text-white/90 btn-press">＋ 新建</button>
               <button id="btnToggleSearch" class="w-8 h-8 rounded-full glass-sm flex items-center justify-center text-xs btn-press">🔍</button>
             </div>
           </div>
@@ -182,9 +185,12 @@
           <span class="text-xs">正在启动摄像头...</span>
         </div>
 
-        <!-- 贴近顶部摄像头的提词窗，眼神更自然 -->
-        <div id="shootOverlay" class="absolute top-3 left-3 right-3 rounded-xl px-3.5 py-2.5 border border-white/15 z-10" style="background:rgba(6,6,18,0.68)">
-          <div id="shootTextViewport" class="relative overflow-hidden" style="height:128px">
+        <!-- 贴近顶部摄像头的提词窗：支持拖动上下位置 + 手指滑词 -->
+        <div id="shootOverlay" class="absolute top-3 left-3 right-3 rounded-xl px-3.5 pb-2.5 pt-1 border border-white/15 z-10" style="background:rgba(6,6,18,0.68)">
+          <div id="shootDragBar" class="flex items-center justify-center py-1 cursor-ns-resize touch-none" title="拖动调整上下位置">
+            <span class="w-10 h-1 rounded-full bg-white/30"></span>
+          </div>
+          <div id="shootTextViewport" class="relative overflow-hidden touch-none" style="height:136px">
             <div class="absolute top-[34%] left-0 right-0 h-[1.5px] bg-[#447cff]/55 pointer-events-none"></div>
             <div id="shootTextDisplay" class="text-white text-[18px] font-semibold leading-relaxed whitespace-pre-wrap text-center pt-5 pb-24 transition-transform duration-75">点击下方 📋 选择台词</div>
           </div>
@@ -218,6 +224,20 @@
             <span class="w-10">透明</span>
             <input type="range" id="shootOpacity" min="15" max="90" value="68" class="flex-1" />
             <span id="shootOpacityVal" class="w-10 text-right">68%</span>
+          </div>
+          <div class="flex items-center gap-2 text-white/70 text-[11px]">
+            <span class="w-10">框高</span>
+            <input type="range" id="shootBoxHeight" min="90" max="280" value="136" class="flex-1" />
+            <span id="shootHeightVal" class="w-10 text-right">136px</span>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-white/70 text-[11px]">字色</span>
+            <div class="flex gap-2" id="shootColorRow">
+              <button class="text-color-dot w-5 h-5 rounded-full border-2 border-[#447cff]" style="background:#ffffff" data-color="#ffffff"></button>
+              <button class="text-color-dot w-5 h-5 rounded-full border-2 border-white/20" style="background:#fde047" data-color="#fde047"></button>
+              <button class="text-color-dot w-5 h-5 rounded-full border-2 border-white/20" style="background:#4ade80" data-color="#4ade80"></button>
+              <button class="text-color-dot w-5 h-5 rounded-full border-2 border-white/20" style="background:#38bdf8" data-color="#38bdf8"></button>
+            </div>
           </div>
         </div>
       </div>
@@ -322,16 +342,19 @@
         <span class="text-white text-[16px] font-semibold">📺 全屏提词</span>
         <div class="flex items-center gap-1.5">
           <button id="fullVoiceBtn" class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-white/80 btn-press">🎤 语音跟读</button>
+          <button id="btnFullRotate" class="w-8 h-8 rounded-full glass-sm flex items-center justify-center text-xs btn-press" title="横屏旋转90°">🔄</button>
           <button id="btnFullBrowserMode" class="w-8 h-8 rounded-full glass-sm flex items-center justify-center text-sm btn-press" title="全屏">⛶</button>
         </div>
       </div>
 
       <div class="flex-1 flex flex-col px-4 pb-3 space-y-3 min-h-0">
-        <div id="fullTeleArea" class="flex-1 bg-[#070712] rounded-2xl border border-white/10 relative overflow-hidden p-5">
-          <div class="absolute top-[30%] left-4 right-4 h-[1.5px] bg-[#447cff]/50 pointer-events-none z-10"></div>
-          <div id="fullTeleText" class="text-white text-[28px] font-bold leading-snug text-center whitespace-pre-wrap pt-16 pb-64 transition-transform duration-75">请先选择一条台词</div>
+        <div id="fullTeleArea" class="flex-1 bg-[#070712] rounded-2xl border border-white/10 relative overflow-hidden touch-none">
+          <div id="fullRotateStage" class="absolute left-1/2 top-1/2 w-full h-full p-5 overflow-hidden transition-transform duration-200" style="transform:translate(-50%,-50%) rotate(0deg)">
+            <div class="absolute top-[30%] left-4 right-4 h-[1.5px] bg-[#447cff]/50 pointer-events-none z-10"></div>
+            <div id="fullTeleText" class="text-white text-[28px] font-bold leading-snug text-center whitespace-pre-wrap pt-16 pb-64 transition-transform duration-75">请先选择一条台词</div>
+          </div>
           <div id="fullVoiceBadge" class="hidden absolute top-3 left-3 right-3 text-center bg-[#447cff]/85 text-white text-[11px] py-1 px-3 rounded-full z-20 truncate">🎤 语音跟读中...</div>
-          <div class="absolute bottom-3 left-4 right-4 h-1.5 bg-white/10 rounded-full overflow-hidden">
+          <div class="absolute bottom-3 left-4 right-4 h-1.5 bg-white/10 rounded-full overflow-hidden z-20">
             <div id="fullProgressBar" class="h-full bg-[#447cff] rounded-full" style="width:0%"></div>
           </div>
         </div>
@@ -889,6 +912,15 @@
             <input type="range" id="prefSpeed" min="0.5" max="4" step="0.1" value="1.5" class="flex-1" />
             <span id="prefSpeedVal" class="text-white/80 text-[12px] w-10 text-right">1.5x</span>
           </div>
+          <div class="flex items-center justify-between">
+            <span class="text-white/70 text-[12px]">提词字体颜色</span>
+            <div class="flex gap-2.5" id="prefColorRow">
+              <button class="text-color-dot w-6 h-6 rounded-full border-2 border-[#447cff]" style="background:#ffffff" data-color="#ffffff"></button>
+              <button class="text-color-dot w-6 h-6 rounded-full border-2 border-white/20" style="background:#fde047" data-color="#fde047"></button>
+              <button class="text-color-dot w-6 h-6 rounded-full border-2 border-white/20" style="background:#4ade80" data-color="#4ade80"></button>
+              <button class="text-color-dot w-6 h-6 rounded-full border-2 border-white/20" style="background:#38bdf8" data-color="#38bdf8"></button>
+            </div>
+          </div>
           <button id="btnSavePrefs" class="w-full py-2.5 rounded-xl grad-blue text-white text-[13px] font-semibold btn-press">保存偏好</button>
         </div>
       </div>
@@ -977,6 +1009,7 @@
         </div>
         <input id="editScriptTitle" placeholder="台词标题（例如：周一口播稿）" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[13px] outline-none focus:border-[#447cff]" />
         <textarea id="editScriptContent" rows="7" placeholder="在这里输入或粘贴口播台词内容..." class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl p-3 text-white text-[13px] leading-relaxed outline-none focus:border-[#447cff] resize-none"></textarea>
+        <div id="editScriptMeta" class="text-[11px] text-[#60a5fa] text-right">0 字 · 约 0 秒</div>
         <div class="flex gap-2">
           <button id="btnCancelScript" class="flex-1 py-2.5 rounded-xl glass-sm text-white/70 text-[13px]">取消</button>
           <button id="btnSaveScript" class="flex-1 py-2.5 rounded-xl grad-blue text-white text-[13px] font-bold">💾 保存台词</button>

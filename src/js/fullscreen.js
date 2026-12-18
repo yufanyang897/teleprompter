@@ -3,6 +3,7 @@
  * 支持平滑匀速滚动、AI 语音跟随语速滚动、进度条定位、镜像、横竖屏全屏模式
  */
 import { VoiceFollowEngine, renderHighlightedScript } from './voiceFollow.js';
+import { WakeLock } from './wakelock.js';
 
 export class FullscreenController {
   constructor({ onToast, onStatusChange, esc }) {
@@ -14,7 +15,10 @@ export class FullscreenController {
     this.scriptText = '';
     this.isPlaying = false;
     this.isMirrored = false;
+    this.isLandscape = false;
     this.voiceFollowOn = false;
+    this.textColor = '#ffffff';
+    this.touchBound = false;
     this.offset = 0;
     this.animId = null;
     this.lastTs = 0;
@@ -38,7 +42,72 @@ export class FullscreenController {
     });
   }
 
+  setTextColor(hex) {
+    this.textColor = hex || '#ffffff';
+    const el = document.getElementById('fullTeleText');
+    if (el) el.style.color = this.textColor;
+  }
+
+  bindTouchInteractions() {
+    if (this.touchBound) return;
+    this.touchBound = true;
+    const area = document.getElementById('fullTeleArea');
+    if (!area) return;
+
+    let dragging = false;
+    let startPos = 0;
+    let startOffset = 0;
+    let wasPlaying = false;
+
+    area.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      startPos = this.isLandscape ? e.clientX : e.clientY;
+      startOffset = this.offset;
+      wasPlaying = this.isPlaying;
+      if (wasPlaying) this.stop();
+      area.setPointerCapture?.(e.pointerId);
+    });
+    area.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const curPos = this.isLandscape ? e.clientX : e.clientY;
+      const delta = this.isLandscape ? (curPos - startPos) : (startPos - curPos);
+      const textEl = document.getElementById('fullTeleText');
+      const maxScroll = Math.max(0, (textEl?.scrollHeight || 0) - area.clientHeight + 120);
+      this.offset = Math.max(0, Math.min(maxScroll, startOffset + delta));
+      this.applyTransform();
+      this.updateProgressBar();
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      if (wasPlaying) this.start();
+    };
+    area.addEventListener('pointerup', endDrag);
+    area.addEventListener('pointercancel', endDrag);
+  }
+
+  toggleLandscape() {
+    this.isLandscape = !this.isLandscape;
+    const inner = document.getElementById('fullRotateStage');
+    const area = document.getElementById('fullTeleArea');
+    if (inner && area) {
+      if (this.isLandscape) {
+        const w = area.clientWidth;
+        const h = area.clientHeight;
+        inner.style.width = `${h}px`;
+        inner.style.height = `${w}px`;
+        inner.style.transform = 'translate(-50%, -50%) rotate(90deg)';
+      } else {
+        inner.style.width = '100%';
+        inner.style.height = '100%';
+        inner.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+      }
+    }
+    this.onToast?.(this.isLandscape ? '🔄 已开启90°横屏大字提词（免解竖屏锁）' : '🔄 已恢复竖屏提词');
+  }
+
   setScript(title, content) {
+    this.bindTouchInteractions();
     this.scriptTitle = title || '全屏提词';
     this.scriptText = content || '';
     this.voiceEngine.setScript(this.scriptText);
@@ -78,6 +147,7 @@ export class FullscreenController {
     if (!textEl || !areaEl || this.isPlaying) return;
 
     this.isPlaying = true;
+    WakeLock.enable();
     this.lastTs = performance.now();
     this.updatePlayBtn();
 
@@ -211,6 +281,7 @@ export class FullscreenController {
       this.stop();
       const ok = await this.voiceEngine.start('zh-CN');
       if (!ok) return;
+      WakeLock.enable();
       this.voiceFollowOn = true;
       if (btn) {
         btn.classList.add('bg-[#447cff]', 'text-white');
@@ -252,6 +323,8 @@ export class FullscreenController {
 
   async exit() {
     this.stop();
+    WakeLock.disable();
+    if (this.isLandscape) this.toggleLandscape();
     if (this.voiceFollowOn) await this.toggleVoiceFollow(false);
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {});

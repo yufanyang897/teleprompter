@@ -1,8 +1,8 @@
 /**
  * 真·悬浮提词控制器（全平台真跨 App 悬浮）
  * - Android App：调用原生 FloatingTeleprompterService（SYSTEM_ALERT_WINDOW），浮于抖音/快手/剪映/相机上方
- * - iPhone Safari：采用业界标准 Canvas -> Video 画中画 (Picture-in-Picture) 方案！开启后可直接切去抖音/快手/iPhone相机，悬浮窗持续置顶滚动，点画中画自带播放/暂停键即可控制滚动！
- * - 桌面 Chrome/Edge：支持 Document Picture-in-Picture 或 Video PiP 跨窗口悬浮，否则降级页内悬浮窗
+ * - iPhone Safari：Canvas -> Video 画中画 (PiP) + setInterval 后台保活驱动帧，切到抖音/快手/苹果相机后持续丝滑滚动不卡顿！
+ * - 桌面 Chrome/Edge：Document PiP / Video PiP / 页内悬浮窗
  */
 import { NativeBridge, isAndroidNative } from './bridge.js';
 
@@ -30,11 +30,12 @@ export class FloatingController {
     this.pipWin = null;
     this.textColor = '#ffffff';
 
-    // iPhone / 浏览器 Canvas Video 画中画悬浮状态
+    // iPhone / 浏览器 Canvas Video 画中画悬浮状态（使用 setInterval 防后台挂起）
     this.vpipCanvas = null;
     this.vpipCtx = null;
     this.vpipVideo = null;
-    this.vpipAnimId = null;
+    this.vpipTimerId = null;
+    this.vpipLastMs = 0;
     this.vpipPlaying = false;
     this.vpipOffset = 0;
     this.vpipLines = [];
@@ -49,6 +50,15 @@ export class FloatingController {
     }
     if (this.vpipCanvas) {
       this.rebuildVpipLines();
+    }
+  }
+
+  setTextColor(hex) {
+    this.textColor = hex || '#ffffff';
+    const preview = document.getElementById('floatTextDisplay');
+    if (preview) preview.style.color = this.textColor;
+    if (isAndroidNative() && this.isRunning) {
+      NativeBridge.updateFloating({ textColor: this.textColor });
     }
   }
 
@@ -82,7 +92,7 @@ export class FloatingController {
     if (!isAndroidNative()) {
       if (btn) btn.classList.add('hidden');
       if (isIOSDevice()) {
-        el.textContent = '🍎 iPhone 画中画悬浮模式：开启后可浮于抖音/快手/相机上方';
+        el.textContent = '🍎 iPhone 画中画保活悬浮：切到抖音/快手/相机也能持续滚动';
         el.className = 'text-[11px] text-emerald-400';
       } else {
         el.textContent = '🌐 浏览器画中画模式：支持跨窗口悬浮提词';
@@ -112,7 +122,6 @@ export class FloatingController {
   async start() {
     const cfg = this.getConfig();
 
-    // 1. Android 原生系统悬浮窗
     if (isAndroidNative()) {
       const perm = await NativeBridge.checkOverlayPermission();
       if (!perm.granted) {
@@ -131,7 +140,6 @@ export class FloatingController {
       return false;
     }
 
-    // 2. 桌面 Chrome/Edge 优先用 Document Picture-in-Picture
     if (!isIOSDevice() && window.documentPictureInPicture?.requestWindow) {
       try {
         await this.openDocumentPiP(cfg);
@@ -141,7 +149,6 @@ export class FloatingController {
       } catch {}
     }
 
-    // 3. iPhone Safari & 通用浏览器：真·Video 画中画 (PiP) 跨 App 悬浮提词！
     try {
       const pipOk = await this.openCanvasVideoPiP(cfg);
       if (pipOk) {
@@ -154,7 +161,6 @@ export class FloatingController {
       console.warn('Video PiP fallback:', err);
     }
 
-    // 4. 最后兜底：页内可拖拽浮窗
     this.openWebFallbackWindow(cfg);
     this.isRunning = true;
     this.updateStartBtn();
@@ -183,10 +189,42 @@ export class FloatingController {
     this.onToast?.('已关闭悬浮提词窗');
   }
 
+  /**
+   * 遥控器直接操控悬浮窗（同时支持 Android 原生悬浮窗和 iPhone 画中画悬浮窗！）
+   */
+  handleRemoteAction(action) {
+    if (isAndroidNative()) {
+      NativeBridge.controlFloating(action);
+      return;
+    }
+    if (this.vpipCanvas) {
+      if (action === 'toggle') this.vpipPlaying = !this.vpipPlaying;
+      else if (action === 'play') this.vpipPlaying = true;
+      else if (action === 'pause') this.vpipPlaying = false;
+      else if (action === 'reset') this.vpipOffset = 0;
+      else if (action === 'prev') this.vpipOffset = Math.max(0, this.vpipOffset - 120);
+      else if (action === 'next') this.vpipOffset += 120;
+      else if (action === 'faster' || action === 'slower') {
+        const el = document.getElementById('floatSpeed');
+        if (el) {
+          const d = action === 'faster' ? 0.2 : -0.2;
+          el.value = String(Math.max(0.4, Math.min(4.5, Math.round((parseFloat(el.value) + d) * 10) / 10)));
+          this.syncLiveConfig();
+        }
+      } else if (action === 'mirror') {
+        const chk = document.getElementById('floatMirrorChk');
+        if (chk) { chk.checked = !chk.checked; this.syncLiveConfig(); }
+      }
+    }
+  }
+
   async syncLiveConfig() {
     const cfg = this.getConfig();
     const preview = document.getElementById('floatTextDisplay');
-    if (preview) preview.style.fontSize = `${cfg.fontSize}px`;
+    if (preview) {
+      preview.style.fontSize = `${cfg.fontSize}px`;
+      preview.style.color = this.textColor;
+    }
     const speedVal = document.getElementById('floatSpeedVal');
     const fontVal = document.getElementById('floatFontVal');
     const opVal = document.getElementById('floatOpacityVal');
@@ -224,7 +262,7 @@ export class FloatingController {
     btn.textContent = this.isRunning ? '⏹ 关闭悬浮窗' : '🫧 开始悬浮提词';
   }
 
-  // ==================== iPhone Safari 真·画中画悬浮提词 ====================
+  // ==================== iPhone Safari 后台保活画中画悬浮提词 ====================
 
   rebuildVpipLines() {
     if (!this.vpipCtx || !this.vpipCanvas) return;
@@ -270,7 +308,7 @@ export class FloatingController {
     this.vpipPlaying = true;
     this.rebuildVpipLines();
 
-    // 先画首帧，确保视频流有画面
+    // 先画首帧确保视频轨道立刻有效
     this.drawVpipFrame(0);
 
     const stream = canvas.captureStream(30);
@@ -279,17 +317,17 @@ export class FloatingController {
     video.playsInline = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
-    video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;right:0';
+    video.style.cssText = 'position:fixed;width:4px;height:4px;opacity:0.01;pointer-events:none;bottom:0;right:0';
     video.srcObject = stream;
     document.body.appendChild(video);
     this.vpipVideo = video;
 
-    // 监听 iPhone 画中画自带的播放/暂停按钮，同步控制滚词！
     video.addEventListener('pause', () => {
       this.vpipPlaying = false;
     });
     video.addEventListener('play', () => {
       this.vpipPlaying = true;
+      this.vpipLastMs = Date.now();
     });
     video.addEventListener('leavepictureinpicture', () => {
       this.isRunning = false;
@@ -304,16 +342,15 @@ export class FloatingController {
       }
     });
 
-    // 启动 Canvas 30fps 滚词循环
-    let last = performance.now();
-    const tick = (ts) => {
+    // 关键修复：使用 setInterval(33ms) 驱动 Canvas 刷新，避免 iPhone 切到抖音/相机后 rAF 被后台挂起导致停滚！
+    this.vpipLastMs = Date.now();
+    this.vpipTimerId = setInterval(() => {
       if (!this.vpipCanvas) return;
-      const dt = Math.min(0.1, (ts - last) / 1000);
-      last = ts;
+      const now = Date.now();
+      const dt = Math.min(0.25, Math.max(0, (now - this.vpipLastMs) / 1000));
+      this.vpipLastMs = now;
       this.drawVpipFrame(dt);
-      this.vpipAnimId = requestAnimationFrame(tick);
-    };
-    this.vpipAnimId = requestAnimationFrame(tick);
+    }, 33);
 
     await video.play();
 
@@ -346,14 +383,12 @@ export class FloatingController {
     if (this.vpipPlaying && dt > 0) {
       this.vpipOffset += cfg.speed * 52 * dt;
       const maxScroll = Math.max(0, this.vpipLines.length * lineH + 100);
-      if (this.vpipOffset > maxScroll) this.vpipOffset = 0; // 循环回顶，方便反复拍摄
+      if (this.vpipOffset > maxScroll) this.vpipOffset = 0;
     }
 
-    // 深色演播室背景
     ctx.fillStyle = '#090b1a';
     ctx.fillRect(0, 0, cw, ch);
 
-    // 蓝紫阅读参考线
     const guideY = Math.round(ch * 0.34);
     ctx.fillStyle = 'rgba(68, 124, 255, 0.55)';
     ctx.fillRect(18, guideY, cw - 36, 2);
@@ -371,32 +406,32 @@ export class FloatingController {
     for (let i = 0; i < this.vpipLines.length; i++) {
       const y = startY + i * lineH;
       if (y < -lineH || y > ch + lineH) continue;
-      // 接近阅读线的行纯白高亮，其他行略柔和
       const dist = Math.abs(y - guideY);
-      ctx.fillStyle = dist < lineH * 0.9 ? '#ffffff' : 'rgba(255, 255, 255, 0.68)';
+      ctx.globalAlpha = dist < lineH * 0.9 ? 1 : 0.65;
+      ctx.fillStyle = this.textColor || '#ffffff';
       ctx.fillText(this.vpipLines[i], cw / 2, y);
     }
+    ctx.globalAlpha = 1;
     ctx.restore();
 
-    // 顶部与底部柔焦渐隐
-    const topG = ctx.createLinearGradient(0, 0, 0, 48);
+    const topG = ctx.createLinearGradient(0, 0, 0, 46);
     topG.addColorStop(0, 'rgba(9,11,26,0.95)');
     topG.addColorStop(1, 'rgba(9,11,26,0)');
     ctx.fillStyle = topG;
-    ctx.fillRect(0, 0, cw, 48);
+    ctx.fillRect(0, 0, cw, 46);
 
-    const botG = ctx.createLinearGradient(0, ch - 48, 0, ch);
+    const botG = ctx.createLinearGradient(0, ch - 46, 0, ch);
     botG.addColorStop(0, 'rgba(9,11,26,0)');
     botG.addColorStop(1, 'rgba(9,11,26,0.95)');
     ctx.fillStyle = botG;
-    ctx.fillRect(0, ch - 48, cw, 48);
+    ctx.fillRect(0, ch - 46, cw, 46);
   }
 
   stopCanvasVideoPiP() {
     this.vpipPlaying = false;
-    if (this.vpipAnimId) {
-      cancelAnimationFrame(this.vpipAnimId);
-      this.vpipAnimId = null;
+    if (this.vpipTimerId) {
+      clearInterval(this.vpipTimerId);
+      this.vpipTimerId = null;
     }
     if (document.pictureInPictureElement && document.pictureInPictureElement === this.vpipVideo) {
       document.exitPictureInPicture().catch(() => {});
@@ -433,32 +468,32 @@ export class FloatingController {
           <button id="rs" style="background:#262646;color:#fff;border:none;border-radius:6px;padding:3px 8px;cursor:pointer">↺</button>
         </div>
       </div>
-      <div id="sc" style="flex:1;overflow:auto;padding:14px;font-size:${cfg.fontSize}px;line-height:1.5;white-space:pre-wrap"></div>`;
+      <div id="sc" style="flex:1;overflow:auto;padding:14px;font-size:${cfg.fontSize}px;color:${this.textColor};line-height:1.5;white-space:pre-wrap"></div>`;
     const sc = pip.document.getElementById('sc');
     sc.textContent = cfg.text;
     let playing = true;
     let pos = 0;
-    let last = performance.now();
-    const tick = (ts) => {
-      if (pip.closed) return;
+    let last = Date.now();
+    const timer = setInterval(() => {
+      if (pip.closed) { clearInterval(timer); return; }
+      const now = Date.now();
       if (playing) {
-        pos += ((ts - last) / 1000) * cfg.speed * 35;
+        pos += ((now - last) / 1000) * cfg.speed * 35;
         sc.scrollTop = pos;
       }
-      last = ts;
-      pip.requestAnimationFrame(tick);
-    };
-    pip.requestAnimationFrame(tick);
+      last = now;
+    }, 33);
     pip.document.getElementById('pp').onclick = (e) => {
       playing = !playing;
       e.target.textContent = playing ? '⏸' : '▶';
-      if (playing) pos = sc.scrollTop;
+      if (playing) { pos = sc.scrollTop; last = Date.now(); }
     };
     pip.document.getElementById('rs').onclick = () => {
       pos = 0;
       sc.scrollTop = 0;
     };
     pip.addEventListener('pagehide', () => {
+      clearInterval(timer);
       this.isRunning = false;
       this.pipWin = null;
       this.updateStartBtn();
@@ -470,6 +505,7 @@ export class FloatingController {
     const textEl = document.getElementById('floatWinText');
     if (!win || !textEl) return;
     textEl.style.fontSize = `${cfg.fontSize}px`;
+    textEl.style.color = this.textColor;
     textEl.textContent = cfg.text;
     win.style.height = `${cfg.heightDp}px`;
     win.classList.remove('hidden');

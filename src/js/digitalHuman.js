@@ -412,7 +412,7 @@ export class DigitalHumanController {
       return;
     }
 
-    // 浏览器环境无在线 Key 时使用系统语音预览
+    // 浏览器环境无在线 Key 时使用系统语音预览（按句号分句队列播报，彻底解决 iOS Safari 超过150字断音 Bug）
     if (!window.speechSynthesis) {
       throw new Error('当前环境不支持浏览器语音，请在「AI模型设置」配置在线 TTS 或在 Android App 内使用');
     }
@@ -421,25 +421,42 @@ export class DigitalHumanController {
       this.startRecordingStream(false);
     }
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(this.speakingText);
-    utter.lang = 'zh-CN';
-    utter.rate = Number(rate) || 1.0;
+
+    const sentences = this.speakingText
+      .split(/(?<=[。！？!?；;\n])/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const queue = [];
+    for (const s of sentences) {
+      for (let i = 0; i < s.length; i += 55) queue.push(s.slice(i, i + 55));
+    }
+    if (queue.length === 0) queue.push(this.speakingText);
+
     this.state.speaking = true;
     this.state.audioDriven = false;
     this.state.speechStart = performance.now();
     this.updateSpeakUI(true);
 
-    utter.onend = () => {
-      this.state.speaking = false;
-      this.updateSpeakUI(false);
-      if (this.state.recording && autoRecord) this.stopRecording();
-      this.onToast?.('✅ 播报完成');
+    const speakNext = (idx) => {
+      if (!this.state.speaking) return;
+      if (idx >= queue.length) {
+        this.state.speaking = false;
+        this.updateSpeakUI(false);
+        if (this.state.recording && autoRecord) this.stopRecording();
+        this.onToast?.('✅ 播报完成');
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(queue[idx]);
+      utter.lang = 'zh-CN';
+      utter.rate = Number(rate) || 1.0;
+      utter.onend = () => speakNext(idx + 1);
+      utter.onerror = () => {
+        this.state.speaking = false;
+        this.updateSpeakUI(false);
+      };
+      window.speechSynthesis.speak(utter);
     };
-    utter.onerror = () => {
-      this.state.speaking = false;
-      this.updateSpeakUI(false);
-    };
-    window.speechSynthesis.speak(utter);
+    speakNext(0);
   }
 
   async playAudioBlobWithLipSync(blob, autoRecord = false) {

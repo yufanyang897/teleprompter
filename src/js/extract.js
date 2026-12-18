@@ -153,7 +153,6 @@ function formatNum(n) {
 export async function extractFromLink(rawInput) {
   const url = extractUrlFromShareText(rawInput);
   if (!url) {
-    // 用户直接粘贴了不含链接的文字，直接作为待改写文案返回
     const clean = String(rawInput || '').trim();
     if (!clean) throw new Error('请粘贴视频链接或文字');
     return {
@@ -166,10 +165,20 @@ export async function extractFromLink(rawInput) {
   }
 
   const platform = detectPlatform(url);
-  if (platform === 'bilibili') {
-    return await extractBilibili(url);
+  try {
+    if (platform === 'bilibili') {
+      return await extractBilibili(url);
+    }
+    return await extractGenericSharePage(url, platform);
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (msg.includes('Failed to fetch') || msg.includes('Load failed') || msg.includes('NetworkError')) {
+      throw new Error(
+        '浏览器安全策略(CORS)阻止了直接抓取该视频平台网页。建议：① 直接切到「🎧 音视频转字」上传视频/音频转文字；② 或在原App复制文案后粘贴到这里直接做 AI 洗稿改写。'
+      );
+    }
+    throw err;
   }
-  return await extractGenericSharePage(url, platform);
 }
 
 /**
