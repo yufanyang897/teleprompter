@@ -8,7 +8,7 @@
  *   3. 呼吸起伏 + 说话微点头 + 可选演播室实时字幕条
  * - 音画同步有声录制导出（自动存入 IndexedDB「成片」库，一键存手机相册）
  */
-import { NativeBridge, isAndroidNative, base64ToBlob } from './bridge.js';
+import { NativeBridge, isNativeApp, base64ToBlob } from './bridge.js';
 import { callLLM, synthesizeOnlineTts } from './ai.js';
 
 export const REAL_AVATARS = {
@@ -401,7 +401,7 @@ export class DigitalHumanController {
     if (engine === 'online') {
       this.onToast?.('⏳ 正在调用在线 AI 语音合成...');
       audioBlob = await synthesizeOnlineTts({ text: this.speakingText, voice, rate });
-    } else if (engine === 'native' && isAndroidNative()) {
+    } else if (engine === 'native' && isNativeApp()) {
       this.onToast?.('⏳ 正在合成真实语音...');
       const res = await NativeBridge.synthesizeNativeTts(this.speakingText, rate);
       audioBlob = base64ToBlob(res.audioBase64, res.mimeType || 'audio/wav');

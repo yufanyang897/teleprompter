@@ -4,7 +4,7 @@
  * - 浏览器环境自动回退到 Web Speech API (SpeechRecognition / webkitSpeechRecognition)
  * - 中文口播滑动窗口模糊匹配算法：支持停顿自动停、跳词/口误容错、已读灰显与当前高亮
  */
-import { NativeBridge, isAndroidNative } from './bridge.js';
+import { NativeBridge, isNativeApp } from './bridge.js';
 
 const CLEAN_REGEX = /[\s\p{P}\p{S}]/gu;
 
@@ -54,7 +54,7 @@ export class VoiceFollowEngine {
     if (this.running) return true;
     this.running = true;
 
-    if (isAndroidNative()) {
+    if (isNativeApp()) {
       const res = await NativeBridge.startSpeechRecognition(lang);
       if (res && res.started) {
         this.nativeResultSub = await NativeBridge.addSpeechListener('speechResult', (ev) => {
@@ -63,10 +63,9 @@ export class VoiceFollowEngine {
         this.nativeStateSub = await NativeBridge.addSpeechListener('speechState', (ev) => {
           this.onStateChange?.(ev?.state || 'listening', ev?.message || '');
         });
-        this.onStateChange?.('listening', 'Android 语音跟读中');
+        this.onStateChange?.('listening', '原生语音跟读中');
         return true;
       }
-      // 如果系统没有安装原生语音引擎，尝试回退 Web Speech
     }
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -130,7 +129,7 @@ export class VoiceFollowEngine {
       try { this.nativeStateSub.remove(); } catch {}
       this.nativeStateSub = null;
     }
-    if (isAndroidNative()) {
+    if (isNativeApp()) {
       await NativeBridge.stopSpeechRecognition();
     }
     this.onStateChange?.('stopped', '');
@@ -227,7 +226,7 @@ export class VoiceDictation {
     if (this.running) return;
     this.running = true;
 
-    if (isAndroidNative()) {
+    if (isNativeApp()) {
       const res = await NativeBridge.startSpeechRecognition(lang);
       if (res && res.started) {
         this.nativeResultSub = await NativeBridge.addSpeechListener('speechResult', (ev) => {
@@ -286,7 +285,7 @@ export class VoiceDictation {
       try { this.nativeStateSub.remove(); } catch {}
       this.nativeStateSub = null;
     }
-    if (isAndroidNative()) {
+    if (isNativeApp()) {
       await NativeBridge.stopSpeechRecognition();
     }
     this.onState?.('stopped', '');

@@ -5,7 +5,7 @@
  *   支持系统画中画播放/暂停/快退10秒与实时 playbackRate 调速！（注：苹果自带系统「相机」App 会屏蔽所有画中画，直接拍摄请用本软件「拍摄提词」）
  * - 桌面 Chrome/Edge：Document PiP / MP4 PiP / 页内浮窗
  */
-import { NativeBridge, isAndroidNative } from './bridge.js';
+import { NativeBridge, isNativeApp, isIOSNative, isAndroidNative } from './bridge.js';
 import { encodeTeleprompterMp4, supportsWebCodecsMp4 } from './pipMp4Encoder.js';
 
 const SIZE_PRESETS = {
@@ -42,7 +42,7 @@ export class FloatingController {
     this.scriptText = text || '';
     const display = document.getElementById('floatTextDisplay');
     if (display) display.textContent = this.scriptText || '请先选择一条台词';
-    if (isAndroidNative() && this.isRunning) {
+    if (isNativeApp() && this.isRunning) {
       NativeBridge.updateFloating({ text: this.scriptText });
     }
     this.invalidateMp4IfChanged();
@@ -52,7 +52,7 @@ export class FloatingController {
     this.textColor = hex || '#ffffff';
     const preview = document.getElementById('floatTextDisplay');
     if (preview) preview.style.color = this.textColor;
-    if (isAndroidNative() && this.isRunning) {
+    if (isNativeApp() && this.isRunning) {
       NativeBridge.updateFloating({ textColor: this.textColor });
     }
     this.invalidateMp4IfChanged();
@@ -105,10 +105,10 @@ export class FloatingController {
     const iosTip = document.getElementById('iosCameraPipNote');
     if (!el) return;
 
-    if (!isAndroidNative()) {
+    if (!isNativeApp()) {
       if (btn) btn.classList.add('hidden');
       if (isIOSDevice()) {
-        el.textContent = '🍎 iPhone 真·MP4画中画（硬编视频流，切后台不黑屏）';
+        el.textContent = '🍎 iPhone 网页画中画模式（建议装 iOS 原生 IPA 体验剪映同款画中画）';
         el.className = 'text-[11px] text-emerald-400';
         if (iosTip) iosTip.classList.remove('hidden');
       } else {
@@ -118,8 +118,14 @@ export class FloatingController {
       }
       return;
     }
-    if (btn) btn.classList.remove('hidden');
     if (iosTip) iosTip.classList.add('hidden');
+    if (isIOSNative()) {
+      if (btn) btn.classList.add('hidden');
+      el.textContent = '🍎 iOS 原生画中画引擎已就绪（支持悬浮于相机/抖音/快手上方）';
+      el.className = 'text-[11px] text-emerald-400';
+      return;
+    }
+    if (btn) btn.classList.remove('hidden');
     const { granted } = await NativeBridge.checkOverlayPermission();
     if (granted) {
       el.textContent = '✅ 系统悬浮窗权限已授予，可浮于任意 App 上方';
@@ -141,22 +147,26 @@ export class FloatingController {
   async start() {
     const cfg = this.getConfig();
 
-    // 1. Android 原生系统悬浮窗
-    if (isAndroidNative()) {
-      const perm = await NativeBridge.checkOverlayPermission();
-      if (!perm.granted) {
-        this.onToast?.('🔐 请在系统设置中开启「星宫提词器」的悬浮窗权限，开启后返回即可');
-        await NativeBridge.requestOverlayPermission();
-        return false;
+    // 1. Android / iOS 原生系统悬浮窗（剪映同款 AVPictureInPictureController / Android Overlay）
+    if (isNativeApp()) {
+      if (isAndroidNative()) {
+        const perm = await NativeBridge.checkOverlayPermission();
+        if (!perm.granted) {
+          this.onToast?.('🔐 请在系统设置中开启「星宫提词器」的悬浮窗权限，开启后返回即可');
+          await NativeBridge.requestOverlayPermission();
+          return false;
+        }
       }
       const res = await NativeBridge.startFloating(cfg);
       if (res?.started) {
         this.isRunning = true;
         this.updateStartBtn();
-        this.onToast?.('🫧 系统悬浮提词窗已启动！现在可以切到抖音/快手/相机拍摄了');
+        this.onToast?.(isIOSNative()
+          ? '🍎 iOS 原生画中画悬浮窗已启动！现在可直接切去相机/抖音/快手拍摄'
+          : '🫧 系统悬浮提词窗已启动！现在可以切到抖音/快手/相机拍摄了');
         return true;
       }
-      this.onToast?.('⚠️ 启动悬浮窗失败，请检查权限');
+      this.onToast?.(`⚠️ 启动悬浮窗失败：${res?.error || '请检查权限'}`);
       return false;
     }
 
@@ -285,7 +295,7 @@ export class FloatingController {
 
   async stop() {
     this.isRunning = false;
-    if (isAndroidNative()) {
+    if (isNativeApp()) {
       await NativeBridge.stopFloating();
     }
     if (this.pipWin) {
@@ -317,7 +327,7 @@ export class FloatingController {
   }
 
   handleRemoteAction(action) {
-    if (isAndroidNative()) {
+    if (isNativeApp()) {
       NativeBridge.controlFloating(action);
       return;
     }
@@ -361,7 +371,7 @@ export class FloatingController {
     }
     this.invalidateMp4IfChanged();
 
-    if (isAndroidNative() && this.isRunning) {
+    if (isNativeApp() && this.isRunning) {
       await NativeBridge.updateFloating({
         fontSize: cfg.fontSize,
         speed: cfg.speed,
@@ -390,7 +400,7 @@ export class FloatingController {
       return;
     }
     const cfg = this.getConfig();
-    if (!isAndroidNative() && this.mp4CacheKey === this.getMp4Key(cfg) && this.mp4BlobUrl) {
+    if (!isNativeApp() && this.mp4CacheKey === this.getMp4Key(cfg) && this.mp4BlobUrl) {
       btn.textContent = '🫧 弹出画中画（已就绪）';
     } else {
       btn.textContent = '🫧 开始悬浮提词';

@@ -1,5 +1,5 @@
 /**
- * 原生 Android Capacitor 桥接层（在浏览器环境下自动平滑降级）
+ * 原生 Capacitor 桥接层（同时支持 Android 原生插件 & iOS 原生 Swift 插件，在浏览器环境自动降级）
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
@@ -10,14 +10,18 @@ export function isAndroidNative() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
+export function isIOSNative() {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
+}
+
 export function isNativeApp() {
   return Capacitor.isNativePlatform();
 }
 
 export const NativeBridge = {
-  // ---- 权限 ----
+  // ---- 权限（Android + iOS 原生） ----
   async requestMediaPermissions() {
-    if (!isAndroidNative()) return { granted: true };
+    if (!isNativeApp()) return { granted: true };
     try {
       return await TeleprompterNative.requestMediaPermissions();
     } catch {
@@ -26,7 +30,7 @@ export const NativeBridge = {
   },
 
   async checkOverlayPermission() {
-    if (!isAndroidNative()) return { granted: true };
+    if (!isNativeApp()) return { granted: true };
     try {
       return await TeleprompterNative.checkOverlayPermission();
     } catch {
@@ -35,39 +39,39 @@ export const NativeBridge = {
   },
 
   async requestOverlayPermission() {
-    if (!isAndroidNative()) return { opened: false };
+    if (!isNativeApp()) return { opened: false };
     return await TeleprompterNative.requestOverlayPermission();
   },
 
-  // ---- 真·Android 系统悬浮窗 ----
+  // ---- 真·原生悬浮窗（Android SYSTEM_ALERT_WINDOW / iOS AVPictureInPictureController） ----
   async startFloating(opts) {
-    if (!isAndroidNative()) return { started: false, fallbackWeb: true };
+    if (!isNativeApp()) return { started: false, fallbackWeb: true };
     return await TeleprompterNative.startFloating(opts);
   },
 
   async updateFloating(opts) {
-    if (!isAndroidNative()) return;
+    if (!isNativeApp()) return;
     try {
       await TeleprompterNative.updateFloating(opts);
     } catch {}
   },
 
   async controlFloating(action) {
-    if (!isAndroidNative()) return;
+    if (!isNativeApp()) return;
     try {
       await TeleprompterNative.controlFloating({ action });
     } catch {}
   },
 
   async stopFloating() {
-    if (!isAndroidNative()) return;
+    if (!isNativeApp()) return;
     try {
       await TeleprompterNative.stopFloating();
     } catch {}
   },
 
   async isFloatingRunning() {
-    if (!isAndroidNative()) return { running: false };
+    if (!isNativeApp()) return { running: false };
     try {
       return await TeleprompterNative.isFloatingRunning();
     } catch {
@@ -77,7 +81,7 @@ export const NativeBridge = {
 
   // ---- 拉起外部拍摄 App ----
   async launchExternalApp(app) {
-    if (!isAndroidNative()) {
+    if (!isNativeApp()) {
       const schemes = {
         douyin: 'snssdk1128://',
         kuaishou: 'kwai://',
@@ -91,33 +95,33 @@ export const NativeBridge = {
     return await TeleprompterNative.launchExternalApp({ app });
   },
 
-  // ---- 原生连续语音识别 ----
+  // ---- 原生连续语音识别（Android SpeechRecognizer / iOS SFSpeechRecognizer） ----
   async startSpeechRecognition(lang = 'zh-CN') {
-    if (!isAndroidNative()) return { started: false, fallbackWeb: true };
+    if (!isNativeApp()) return { started: false, fallbackWeb: true };
     return await TeleprompterNative.startSpeechRecognition({ lang });
   },
 
   async stopSpeechRecognition() {
-    if (!isAndroidNative()) return;
+    if (!isNativeApp()) return;
     try {
       await TeleprompterNative.stopSpeechRecognition();
     } catch {}
   },
 
   addSpeechListener(eventName, cb) {
-    if (!isAndroidNative()) return { remove: () => {} };
+    if (!isNativeApp()) return { remove: () => {} };
     return TeleprompterNative.addListener(eventName, cb);
   },
 
-  // ---- 原生离线 TTS 合成 WAV ----
+  // ---- 原生离线 TTS 合成真实音频 WAV ----
   async synthesizeNativeTts(text, rate = 1.0) {
-    if (!isAndroidNative()) throw new Error('仅 Android App 支持原生离线语音文件合成');
+    if (!isNativeApp()) throw new Error('仅原生 App 支持离线语音文件合成');
     return await TeleprompterNative.synthesizeNativeTts({ text, rate });
   },
 
-  // ---- 保存视频到系统相册（Android MediaStore / iPhone 分享面板「存储视频」 / 浏览器下载） ----
+  // ---- 保存视频到系统相册（Android MediaStore / iOS PHPhotoLibrary / iPhone Safari 分享面板） ----
   async saveVideoToGallery(blob, filename) {
-    if (!isAndroidNative()) {
+    if (!isNativeApp()) {
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       if (isIOS && navigator.share && navigator.canShare) {
         try {
@@ -145,11 +149,11 @@ export const NativeBridge = {
     return await TeleprompterNative.saveVideoToGallery({
       base64,
       filename,
-      mimeType: blob.type || 'video/webm',
+      mimeType: blob.type || 'video/mp4',
     });
   },
 
-  // ---- 硬件按键（音量键/蓝牙自拍杆） ----
+  // ---- Android 硬件按键遥控 ----
   async setHardwareKeyControl(enabled) {
     if (!isAndroidNative()) return { enabled };
     return await TeleprompterNative.setHardwareKeyControl({ enabled });
@@ -160,7 +164,7 @@ export const NativeBridge = {
     return TeleprompterNative.addListener('hardwareKey', cb);
   },
 
-  // ---- 内嵌局域网遥控 HTTP 服务器 ----
+  // ---- Android 内嵌局域网遥控 HTTP 服务器（iOS/Web 自动走 PeerJS WebRTC 点对点遥控） ----
   async startRemoteServer(port = 8765) {
     if (!isAndroidNative()) return { running: false, fallbackWeb: true };
     return await RemoteServer.startServer({ port });

@@ -3,7 +3,7 @@
  * 模块化整合：路由、台词库、IndexedDB 成片库、拍摄/悬浮/全屏/遥控/AI写稿/提取洗稿/数字人
  */
 import '../styles/main.css';
-import { NativeBridge, isAndroidNative } from './bridge.js';
+import { NativeBridge, isNativeApp } from './bridge.js';
 import { WorksDB, HOT_SCRIPTS, Storage } from './db.js';
 import { AI_PROVIDERS, loadAiConfig, saveAiConfig, callLLM, testAiConnection } from './ai.js';
 import { ShootController } from './shoot.js';
@@ -821,7 +821,7 @@ function initApp() {
   };
 
   // 9. 数字人播报交互
-  let dhTtsMode = isAndroidNative() ? 'native' : 'online';
+  let dhTtsMode = isNativeApp() ? 'native' : 'online';
   document.querySelectorAll('.dh-tab').forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll('.dh-tab').forEach((b) => {
@@ -1309,7 +1309,7 @@ function initApp() {
   remoteCtrl.setHardwareKeys(prefs.hardwareKey !== false);
 
   // 注册 Service Worker，支持添加到 iPhone/Android 主屏幕后离线秒开
-  if ('serviceWorker' in navigator && !isAndroidNative()) {
+  if ('serviceWorker' in navigator && !isNativeApp()) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 }
