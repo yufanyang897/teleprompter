@@ -1,0 +1,269 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #060612;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+::-webkit-scrollbar { width: 0; height: 0; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* 移动端全屏沉浸，桌面宽屏自动居中显示手机视口 */
+.app-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-box {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, #08081a 0%, #0c0c1a 40%, #0c0c1d 100%);
+  position: relative;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 520px) {
+  .phone-box {
+    max-width: 412px;
+    height: 94vh;
+    max-height: 880px;
+    border-radius: 34px;
+    border: 5px solid #1a1a2e;
+    box-shadow: 0 0 64px rgba(68, 124, 255, 0.12);
+  }
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.page.has-nav {
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+.page.active {
+  display: flex;
+}
+
+/* 星宫提词器原有渐变与毛玻璃色板 */
+.grad-blue { background: linear-gradient(135deg, #447cff, #6366f1, #8b5cf6); }
+.grad-card1 { background: linear-gradient(135deg, #447cff, #5b6cf7, #7c3aed); }
+.grad-card2 { background: linear-gradient(135deg, #3b82f6, #5b7af7); }
+.grad-card3 { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.grad-warm { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+
+.glass-sm {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.card-dark {
+  background: #1a1a32;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.script-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.script-card:active {
+  transform: scale(0.97);
+  border-color: rgba(68, 124, 255, 0.45);
+}
+
+.btn-press { transition: transform 0.12s, opacity 0.12s; }
+.btn-press:active { transform: scale(0.95); opacity: 0.82; }
+
+.menu-div { height: 1px; background: rgba(255, 255, 255, 0.05); margin: 0 16px; }
+.menu-row:active { background: rgba(255, 255, 255, 0.04); }
+
+.line1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.line3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  background: #447cff;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(68, 124, 255, 0.5);
+}
+
+/* 录制呼吸红点 */
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  background: #ef4444;
+  border-radius: 50%;
+  animation: blink 1s infinite;
+}
+@keyframes blink { 50% { opacity: 0.25; } }
+
+/* 语音跟随已读高亮 */
+.vf-spoken {
+  color: rgba(255, 255, 255, 0.38);
+  transition: color 0.15s;
+}
+.vf-current {
+  color: #60a5fa;
+  text-shadow: 0 0 12px rgba(68, 124, 255, 0.65);
+}
+.vf-upcoming {
+  color: inherit;
+}
+
+/* 底部弹出抽屉 */
+.sheet-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 80;
+  display: none;
+  align-items: flex-end;
+}
+.sheet-overlay.show {
+  display: flex;
+}
+.sheet-panel {
+  width: 100%;
+  background: #14142a;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px 22px 0 0;
+  max-height: 75%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+}
+
+/* 居中模态框 */
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.68);
+  z-index: 90;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-overlay.show {
+  display: flex;
+}
+
+/* 底部导航栏 */
+.bottom-nav {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgba(10, 10, 26, 0.96);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: none;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 40;
+}
+.bottom-nav.show {
+  display: flex;
+}
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 10px;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.nav-item.active {
+  color: #447cff;
+}
+
+/* Toast 提示 */
+#toastBox {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  background: rgba(18, 18, 40, 0.94);
+  border: 1px solid rgba(68, 124, 255, 0.35);
+  color: #fff;
+  font-size: 12px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  z-index: 120;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  max-width: 88%;
+  text-align: center;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+#toastBox.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 摄像头滤镜预设 */
+.cam-filter-none { filter: none; }
+.cam-filter-bright { filter: brightness(1.08) contrast(1.04) saturate(1.08); }
+.cam-filter-warm { filter: brightness(1.06) sepia(0.12) saturate(1.12); }
+.cam-filter-clear { filter: contrast(1.1) saturate(1.15) brightness(1.03); }
+.cam-filter-cinema { filter: contrast(1.15) saturate(0.88) brightness(0.96); }
+
+/* 表单允许输入选中 */
+input, textarea, select {
+  user-select: text;
+  -webkit-user-select: text;
+}

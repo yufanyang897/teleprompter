@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>AI智能写台词</title>
+  <style>
+    /* ===================================================================
+       CSS 样式 — 移动端竖屏9:16，白底商务风
+       =================================================================== */
+
+    /* ---------- 全局重置 ---------- */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Segoe UI', sans-serif;
+      background: #e8ecf1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    :root {
+      --blue-start:  #3b6df0;
+      --blue-end:    #5b4cf0;
+      --bg-input:     #f2f3f7;
+      --text-primary: #1a1a1a;
+      --text-secondary: #999;
+      --text-hint:    #c0c0c0;
+      --border-light: #e8e8ee;
+      --white:        #ffffff;
+    }
+
+    /* ---------- 手机框 ---------- */
+    .phone-box {
+      width: 100%;
+      max-width: 400px;
+      height: 95vh;
+      max-height: 860px;
+      background: var(--white);
+      border-radius: 36px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 60px rgba(0,0,0,0.10), 0 0 0 1px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- 页面容器 ---------- */
+    .page {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+    .page::-webkit-scrollbar { width: 0; height: 0; }
+
+    /* ===================================================================
+       顶部导航栏
+       =================================================================== */
+    .nav-header {
+      display: flex;
+      align-items: center;
+      padding: 10px 14px 8px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn-back {
+      width: 32px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-back:active { opacity: 0.5; }
+    .btn-mic {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 20px;
+      background: #1a1a1a;
+      color: #f5c542;
+      font-size: 17px;
+      display: flex; align-items: center; gap: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+    }
+    .btn-mic:active { background: #333; }
+    .nav-title {
+      flex: 1;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+    .btn-history {
+      width: 32px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-history:active { opacity: 0.5; }
+
+    /* ===================================================================
+       内容区域
+       =================================================================== */
+    .content-area {
+      flex: 1;
+      padding: 4px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ---------- 输入卡片 ---------- */
+    .input-card {
+      background: transparent;
+    }
+    .input-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      padding: 0 2px;
+    }
+    .input-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .input-label .optional {
+      font-weight: 400;
+      font-size: 11px;
+      color: var(--text-hint);
+      margin-left: 4px;
+    }
+    .label-right {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .char-count {
+      font-size: 11px;
+      color: var(--text-hint);
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-clear {
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      background: none; border: none;
+      padding: 2px;
+    }
+    .btn-clear:active { color: var(--text-primary); }
+    .btn-example {
+      font-size: 12px;
+      color: var(--blue-start);
+      cursor: pointer;
+      font-weight: 500;
+      background: none; border: none;
+      padding: 2px 4px;
+    }
+    .btn-example:active { opacity: 0.6; }
+
+    /* ---------- 输入框 ---------- */
+    .input-field,
+    .textarea-field {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: var(--text-primary);
+      outline: none;
+      font-family: inherit;
+      line-height: 1.5;
+      transition: border-color 0.15s;
+      resize: none;
+    }
+    .input-field:focus,
+    .textarea-field:focus {
+      border-color: var(--blue-start);
+      background: #fafbff;
+    }
+    .input-field::placeholder,
+    .textarea-field::placeholder {
+      color: var(--text-hint);
+    }
+    .input-field { height: 44px; }
+    .textarea-field { min-height: 80px; }
+    .textarea-sm { min-height: 60px; }
+
+    /* ---------- 平台选择器 ---------- */
+    .platform-selector {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.15s;
+      height: 44px;
+    }
+    .platform-selector:active { background: #e8e9f0; }
+    .platform-value { color: var(--text-primary); }
+    .platform-arrow { color: var(--text-hint); font-size: 14px; }
+
+    /* ---------- 文案长度选择器（状态2） ---------- */
+    .length-selector {
+      display: flex;
+      gap: 10px;
+    }
+    .length-tab {
+      flex: 1;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.15s;
+      border: 1.5px solid transparent;
+    }
+    .length-tab:active { opacity: 0.8; }
+    .length-tab.active {
+      background: #eef2ff;
+      color: var(--blue-start);
+      font-weight: 700;
+      border-color: var(--blue-start);
+    }
+
+    /* ---------- 底部按钮 ---------- */
+    .footer-area {
+      padding: 10px 16px 16px;
+      flex-shrink: 0;
+    }
+    .btn-generate {
+      width: 100%;
+      height: 50px;
+      border-radius: 25px;
+      background: linear-gradient(135deg, #3b6df0 0%, #5b4cf0 100%);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(59,109,240,0.25);
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-generate:active {
+      opacity: 0.85;
+      transform: scale(0.98);
+    }
+    .quota-hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-hint);
+      margin-top: 6px;
+    }
+
+    /* ===================================================================
+       弹窗遮罩 + 弹出层
+       =================================================================== */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      background: var(--white);
+      border-radius: 20px 20px 0 0;
+      max-height: 60%;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 -4px 30px rgba(0,0,0,0.1);
+    }
+    .overlay.show .sheet-panel {
+      transform: translateY(0);
+    }
+
+    /* ---------- 弹窗头部 ---------- */
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px 10px;
+      border-bottom: 0.5px solid var(--border-light);
+    }
+    .sheet-cancel {
+      font-size: 14px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      background: none; border: none;
+      padding: 4px;
+    }
+    .sheet-cancel:active { color: var(--text-primary); }
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .sheet-confirm {
+      font-size: 14px;
+      color: var(--blue-start);
+      font-weight: 600;
+      cursor: pointer;
+      background: none; border: none;
+      padding: 4px;
+    }
+    .sheet-confirm:active { opacity: 0.6; }
+
+    /* ---------- 弹窗选项列表 ---------- */
+    .sheet-options {
+      padding: 8px 0 20px;
+      overflow-y: auto;
+    }
+    .sheet-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .sheet-option:active { background: var(--bg-input); }
+    .sheet-option .option-text {
+      font-size: 15px;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+    .sheet-option.selected .option-text {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+    .sheet-option .option-check {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 2px solid #ddd;
+      flex-shrink: 0;
+    }
+    .sheet-option.selected .option-check {
+      border-color: var(--blue-start);
+      background: var(--blue-start);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sheet-option.selected .option-check::after {
+      content: '';
+      display: block;
+      width: 6px; height: 6px;
+      background: #fff;
+      border-radius: 50%;
+    }
+
+    /* ===================================================================
+       状态2 附加区域
+       =================================================================== */
+    .length-section {
+      display: none;
+    }
+    .length-section.visible {
+      display: block;
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.78);
+      color: #fff;
+      font-size: 13px;
+      padding: 10px 20px;
+      border-radius: 22px;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+
+    /* ---------- 自定义字数输入（长度选择器） ---------- */
+    .custom-length-input {
+      width: 70px;
+      height: 38px;
+      background: var(--bg-input);
+      border: 1.5px solid transparent;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-primary);
+      outline: none;
+      display: none;
+    }
+    .custom-length-input.visible { display: block; }
+    .custom-length-input:focus { border-color: var(--blue-start); }
+  </style>
+</head>
+<body>
+
+<!-- ===================================================================
+     HTML 结构
+     =================================================================== -->
+<div class="phone-box" id="phoneBox">
+
+  <!-- ================================================================
+       页面主内容
+       ================================================================ -->
+  <div class="page" id="mainPage">
+
+    <!-- 顶部导航 -->
+    <div class="nav-header">
+      <!-- 返回箭头 -->
+      <span class="btn-back" onclick="history.back()" title="返回">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </span>
+
+      <!-- 麦克风按钮 -->
+      <button class="btn-mic" onclick="startVoiceInput()" title="语音输入">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="#f5c542" stroke="#f5c542" stroke-width="1"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2" fill="none" stroke="#f5c542" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="19" x2="12" y2="23" stroke="#f5c542" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="23" x2="16" y2="23" stroke="#f5c542" stroke-width="2" stroke-linecap="round"/></svg>
+        按住说话
+      </button>
+
+      <!-- 标题 -->
+      <span class="nav-title">AI智能写台词</span>
+
+      <!-- 历史记录 -->
+      <span class="btn-history" onclick="showToast('📋 历史记录')" title="历史记录">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#666" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </span>
+    </div>
+
+    <!-- 内容区域 -->
+    <div class="content-area">
+
+      <!-- ================================================================
+           模块1：台词类型（单行）
+           ================================================================ -->
+      <div class="input-card">
+        <div class="input-label-row">
+          <span class="input-label">台词类型</span>
+          <div class="label-right">
+            <span class="char-count" id="count1">0/10</span>
+            <button class="btn-clear" onclick="clearInput('input1','count1',10)">清空</button>
+            <button class="btn-example" onclick="fillExample('input1','count1',10)">示例</button>
+          </div>
+        </div>
+        <input type="text" class="input-field" id="input1" maxlength="10"
+               placeholder="例如：直播带货、知识分享、Vlog旁白..."
+               oninput="updateCharCount('input1','count1',10)">
+      </div>
+
+      <!-- ================================================================
+           模块2：关键词（多行）
+           ================================================================ -->
+      <div class="input-card">
+        <div class="input-label-row">
+          <span class="input-label">本次创作的关键词</span>
+          <div class="label-right">
+            <span class="char-count" id="count2">0/100</span>
+            <button class="btn-clear" onclick="clearInput('input2','count2',100)">清空</button>
+          </div>
+        </div>
+        <textarea class="textarea-field textarea-sm" id="input2" maxlength="100"
+                  placeholder="可输入产品名、场景、情绪等关键词，用逗号隔开..."
+                  oninput="updateCharCount('input2','count2',100)"></textarea>
+      </div>
+
+      <!-- ================================================================
+           模块3：内容要求（多行，选填）
+           ================================================================ -->
+      <div class="input-card">
+        <div class="input-label-row">
+          <span class="input-label">内容要求<span class="optional">（选填）</span></span>
+          <div class="label-right">
+            <span class="char-count" id="count3">0/400</span>
+            <button class="btn-clear" onclick="clearInput('input3','count3',400)">清空</button>
+          </div>
+        </div>
+        <textarea class="textarea-field" id="input3" maxlength="400"
+                  placeholder="对最终文案的风格、用词、结构等有特殊要求可在此填写..."
+                  oninput="updateCharCount('input3','count3',400)"></textarea>
+      </div>
+
+      <!-- ================================================================
+           模块4：发布平台
+           ================================================================ -->
+      <div class="input-card">
+        <div class="input-label-row">
+          <span class="input-label">发布平台</span>
+          <span class="label-right"></span>
+        </div>
+        <div class="platform-selector" id="platformSelector" onclick="openPlatformSheet()">
+          <span class="platform-value" id="platformValue">抖音</span>
+          <span class="platform-arrow">›</span>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           文案长度选择（状态2）
+           ================================================================ -->
+      <div class="input-card length-section" id="lengthSection">
+        <div class="input-label-row">
+          <span class="input-label">文案长度</span>
+          <span class="label-right"></span>
+        </div>
+        <div class="length-selector">
+          <span class="length-tab active" data-val="200" onclick="selectLength(this)">200字</span>
+          <span class="length-tab" data-val="500" onclick="selectLength(this)">500字</span>
+          <span class="length-tab" data-val="custom" onclick="selectLength(this)">自定义</span>
+          <input type="number" class="custom-length-input" id="customLength"
+                 placeholder="输入字数" min="1" max="5000"
+                 oninput="onCustomLengthInput()" onfocus="focusCustomLength()">
+        </div>
+      </div>
+
+    </div><!-- /content-area -->
+
+    <!-- 底部生成按钮 -->
+    <div class="footer-area">
+      <button class="btn-generate" onclick="doGenerate()">AI智能写台词</button>
+      <div class="quota-hint">5次/天，今日剩余：<span id="quotaRemain">5</span></div>
+    </div>
+
+  </div><!-- /mainPage -->
+
+  <!-- ================================================================
+       弹窗：发布平台选择
+       ================================================================ -->
+  <div class="overlay" id="platformOverlay" onclick="closePlatformSheet(event)">
+    <div class="sheet-panel" onclick="event.stopPropagation()">
+      <!-- 弹窗头部 -->
+      <div class="sheet-header">
+        <button class="sheet-cancel" onclick="closePlatformSheet()">取消</button>
+        <span class="sheet-title">发布平台</span>
+        <button class="sheet-confirm" onclick="confirmPlatform()">确认</button>
+      </div>
+
+      <!-- 选项列表 -->
+      <div class="sheet-options" id="platformOptions">
+        <div class="sheet-option" data-platform="抖音" onclick="selectPlatformItem(this)">
+          <span class="option-text">抖音</span>
+          <span class="option-check"></span>
+        </div>
+        <div class="sheet-option" data-platform="快手" onclick="selectPlatformItem(this)">
+          <span class="option-text">快手</span>
+          <span class="option-check"></span>
+        </div>
+        <div class="sheet-option selected" data-platform="视频号" onclick="selectPlatformItem(this)">
+          <span class="option-text">视频号</span>
+          <span class="option-check"></span>
+        </div>
+        <div class="sheet-option" data-platform="小红书" onclick="selectPlatformItem(this)">
+          <span class="option-text">小红书</span>
+          <span class="option-check"></span>
+        </div>
+        <div class="sheet-option" data-platform="其他" onclick="selectPlatformItem(this)">
+          <span class="option-text">其他</span>
+          <span class="option-check"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+</div><!-- /phone-box -->
+
+<!-- ===================================================================
+     JavaScript 交互逻辑
+     =================================================================== -->
+<script>
+(function() {
+  'use strict';
+
+  // ===================================================================
+  // 全局状态
+  // ===================================================================
+  let state = {
+    currentPlatform: '抖音',        // 当前选中平台（回填用）
+    sheetTempPlatform: '视频号',    // 弹窗内临时选中
+    selectedLength: 200,            // 文案长度
+    quotaRemain: 5,                 // 今日剩余次数
+    toastTimer: null,
+  };
+
+  // ===================================================================
+  // 字数统计
+  // ===================================================================
+  window.updateCharCount = function(inputId, countId, max) {
+    const input = document.getElementById(inputId);
+    const count = document.getElementById(countId);
+    if (!input || !count) return;
+    const len = input.value.length;
+    count.textContent = len + '/' + max;
+    // 快满时变色提醒
+    if (len >= max) {
+      count.style.color = '#e74c3c';
+    } else if (len >= max * 0.8) {
+      count.style.color = '#f0a040';
+    } else {
+      count.style.color = '#c0c0c0';
+    }
+  };
+
+  // ===================================================================
+  // 清空输入框
+  // ===================================================================
+  window.clearInput = function(inputId, countId, max) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    input.value = '';
+    // 触发 input 事件以更新字数
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    updateCharCount(inputId, countId, max);
+    input.focus();
+  };
+
+  // ===================================================================
+  // 填充示例
+  // ===================================================================
+  window.fillExample = function(inputId, countId, max) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const examples = ['直播带货', '知识分享', 'Vlog旁白', '搞笑段子', '产品介绍'];
+    input.value = examples[Math.floor(Math.random() * examples.length)];
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    updateCharCount(inputId, countId, max);
+  };
+
+  // ===================================================================
+  // 麦克风语音输入（模拟）
+  // ===================================================================
+  window.startVoiceInput = function() {
+    const mic = document.querySelector('.btn-mic');
+    const origText = mic.innerHTML;
+    mic.style.background = '#d94040';
+    mic.innerHTML = '<span style="display:inline-block;width:8px;height:8px;background:#fff;border-radius:50%;animation:micPulse 1s infinite;margin-right:6px"></span>正在聆听...';
+    showToast('🎤 语音识别中，请说话...');
+
+    // 模拟识别结束
+    setTimeout(() => {
+      mic.style.background = '#1a1a1a';
+      mic.innerHTML = origText;
+      // 随机模拟识别结果填入关键词
+      const demoWords = ['AI工具', '提词器', '拍摄', '效率提升', '短视频'];
+      const kw = demoWords[Math.floor(Math.random() * demoWords.length)];
+      const input2 = document.getElementById('input2');
+      if (input2) {
+        input2.value = input2.value ? input2.value + '、' + kw : kw;
+        input2.dispatchEvent(new Event('input', { bubbles: true }));
+        updateCharCount('input2', 'count2', 100);
+      }
+      showToast('✅ 语音识别完成');
+    }, 2200);
+  };
+
+  // ===================================================================
+  // 发布平台弹窗
+  // ===================================================================
+  window.openPlatformSheet = function() {
+    // 同步弹窗临时选中 = 当前平台
+    state.sheetTempPlatform = state.currentPlatform;
+    updateSheetSelection();
+    document.getElementById('platformOverlay').classList.add('show');
+  };
+
+  window.closePlatformSheet = function(e) {
+    if (e && e.target !== document.getElementById('platformOverlay')) return;
+    document.getElementById('platformOverlay').classList.remove('show');
+  };
+
+  window.selectPlatformItem = function(el) {
+    state.sheetTempPlatform = el.getAttribute('data-platform');
+    updateSheetSelection();
+  };
+
+  /** 刷新弹窗内选中态 */
+  function updateSheetSelection() {
+    document.querySelectorAll('#platformOptions .sheet-option').forEach(opt => {
+      const isSel = opt.getAttribute('data-platform') === state.sheetTempPlatform;
+      opt.classList.toggle('selected', isSel);
+    });
+  }
+
+  window.confirmPlatform = function() {
+    state.currentPlatform = state.sheetTempPlatform;
+    document.getElementById('platformValue').textContent = state.currentPlatform;
+    closePlatformSheet();
+    showToast('✅ 已选择：' + state.currentPlatform);
+  };
+
+  // ===================================================================
+  // 文案长度选择（状态2）
+  // ===================================================================
+  window.selectLength = function(el) {
+    const val = el.getAttribute('data-val');
+    const customInput = document.getElementById('customLength');
+
+    // 更新 Tab 选中态
+    document.querySelectorAll('.length-tab').forEach(t => t.classList.remove('active'));
+    if (val === 'custom') {
+      customInput.classList.add('visible');
+      customInput.focus();
+    } else {
+      el.classList.add('active');
+      customInput.classList.remove('visible');
+      state.selectedLength = parseInt(val);
+    }
+  };
+
+  window.onCustomLengthInput = function() {
+    const v = parseInt(document.getElementById('customLength').value) || 0;
+    state.selectedLength = Math.max(1, Math.min(5000, v));
+  };
+
+  window.focusCustomLength = function() {
+    // 点击自定义输入框时自动激活自定义 tab
+    document.querySelectorAll('.length-tab').forEach(t => t.classList.remove('active'));
+    const customTab = document.querySelector('.length-tab[data-val="custom"]');
+    if (customTab) customTab.classList.add('active');
+    document.getElementById('customLength').classList.add('visible');
+  };
+
+  // ===================================================================
+  // 生成按钮
+  // ===================================================================
+  window.doGenerate = function() {
+    const type  = document.getElementById('input1').value.trim();
+    const keywords = document.getElementById('input2').value.trim();
+    const requirements = document.getElementById('input3').value.trim();
+
+    if (!type && !keywords) {
+      showToast('⚠️ 请至少填写台词类型或关键词');
+      return;
+    }
+
+    if (state.quotaRemain <= 0) {
+      showToast('⚠️ 今日次数已用完，请明天再来');
+      return;
+    }
+
+    // 模拟生成
+    const btn = document.querySelector('.btn-generate');
+    const orig = btn.textContent;
+    btn.textContent = '⏳ AI生成中...';
+    btn.style.opacity = '0.7';
+    btn.disabled = true;
+
+    setTimeout(() => {
+      state.quotaRemain--;
+      document.getElementById('quotaRemain').textContent = state.quotaRemain;
+      btn.textContent = orig;
+      btn.style.opacity = '1';
+      btn.disabled = false;
+      showToast('✅ 台词生成成功！可在「我的台词」中查看');
+    }, 1800);
+  };
+
+  // ===================================================================
+  // Toast 提示
+  // ===================================================================
+  window.showToast = function(msg) {
+    const toast = document.getElementById('toast');
+    clearTimeout(state.toastTimer);
+    toast.textContent = msg;
+    toast.classList.add('show');
+    state.toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 1600);
+  };
+
+  // ===================================================================
+  // 初始化
+  // ===================================================================
+  function init() {
+    // 预填默认平台
+    document.getElementById('platformValue').textContent = state.currentPlatform;
+
+    // 初始化弹窗选中态
+    updateSheetSelection();
+
+    // 监听输入框实时更新（oninput 已在 HTML 绑定）
+    // 初始化各字数显示
+    ['input1','input2','input3'].forEach((id, i) => {
+      const el = document.getElementById(id);
+      const max = [10, 100, 400][i];
+      const cid = 'count' + (i + 1);
+      if (el) {
+        updateCharCount(id, cid, max);
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();
+</script>
+
+<!-- 动画 keyframes -->
+<style>
+  @keyframes micPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.3; transform: scale(0.7); }
+  }
+</style>
+
+<!-- ===================================================================
+     使用说明（注释形式）
+     =================================================================== -->
+<!--
+  ============================================================
+  AI智能写台词 — 使用说明
+  ============================================================
+
+  1. 打开方式：
+     - 直接双击 ai-write-script.html 在浏览器中打开
+     - 或通过任意本地服务器（如 VS Code Live Server）访问
+
+  2. 页面交互：
+     ① 台词类型（必填）
+        - 单行输入，上限10字
+        - 右上角实时显示"当前字数/10"
+        - 点击「清空」一键删除内容
+        - 点击「示例」随机填入示例词
+
+     ② 关键词（必填）
+        - 多行文本输入，上限100字
+        - 可输入产品名、场景、情绪等关键词
+
+     ③ 内容要求（选填）
+        - 多行文本输入，上限400字
+        - 标注"选填"提示
+
+     ④ 发布平台
+        - 点击整行弹出底部选择弹窗
+        - 默认选中「视频号」（黑色加粗）
+        - 选项：抖音、快手、视频号、小红书、其他
+        - 弹窗头部：取消（左上）/ 确认（右上）
+        - 点击确认后回填到输入框
+
+     ⑤ 文案长度（状态2，默认隐藏）
+        - 底部 Tab：200字 / 500字 / 自定义
+        - 默认选中200字（蓝色高亮）
+        - 自定义：弹出数字输入框
+
+     ⑥ 底部按钮
+        - 「AI智能写台词」蓝色渐变按钮
+        - 点击模拟生成，扣减剩余次数
+
+  3. 弹窗交互：
+     - 弹出：平滑上移动画（cubic-bezier）
+     - 背景：半透明灰色遮罩
+     - 关闭：点击取消 / 确认 / 遮罩区域
+
+  4. 适配：
+     - 手机竖屏 9:16 最佳
+     - max-width: 400px + 36px 圆角手机框
+     - 输入框自动适配触摸操作
+-->
+</body>
+</html>

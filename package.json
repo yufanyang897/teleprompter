@@ -1,21 +1,21 @@
 {
-  "name": "teleprompter",
-  "version": "1.0.0",
-  "description": "智能提词器 — 语音自动跟踪滚动的手机提词应用",
-  "main": "index.html",
+  "name": "xinggong-teleprompter",
+  "version": "2.0.0",
+  "description": "星宫提词器 — AI智能提词应用",
+  "main": "www/index.html",
+  "author": "星宫提词器",
   "scripts": {
-    "sync": "npx cap sync",
-    "open:ios": "npx cap open ios",
-    "open:android": "npx cap open android",
-    "build:ios": "npx cap sync ios && npx cap open ios",
-    "build:android": "npx cap sync android && npx cap open android",
-    "serve": "npx serve -l 3000",
-    "icons": "start tools/generate-icons.html"
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "npm run build && npx cap sync android",
+    "apk": "npm run sync && cd android && .\\gradlew.bat assembleDebug",
+    "android": "npm run sync && npx cap open android",
+    "serve": "npx serve www -l 3000"
   },
   "keywords": [
     "teleprompter",
-    "speech-recognition",
-    "pwa"
+    "ai",
+    "提词器"
   ],
   "license": "MIT",
   "devDependencies": {
@@ -23,9 +23,13 @@
     "@capacitor/cli": "^6.0.0",
     "@capacitor/core": "^6.0.0",
     "@capacitor/ios": "^6.0.0",
-    "serve": "^14.0.0"
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
+    "serve": "^14.0.0",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.4.4"
   },
   "dependencies": {
-    "sharp": "^0.35.1"
+    "qrcode": "^1.5.4"
   }
 }

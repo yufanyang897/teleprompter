@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#08081a" />
+  <title>星宫提词器 — AI智能提词</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon-192.png" />
+</head>
+<body>
+<div class="app-shell">
+  <div class="phone-box" id="phoneBox">
+
+    <!-- ================================================================
+         PAGE: 创作首页 / 成片库
+         ================================================================ -->
+    <div id="page-create" class="page active">
+      <!-- 顶栏 -->
+      <div class="flex items-center justify-between px-4 pt-3 pb-3 shrink-0">
+        <button class="flex items-center gap-2 btn-press" data-go="mine">
+          <div class="w-9 h-9 rounded-full grad-blue flex items-center justify-center text-sm font-bold shadow-md">✦</div>
+          <span class="text-white/85 text-[13px] font-medium">星宫提词</span>
+        </button>
+
+        <div class="flex items-center gap-6">
+          <button id="tabCreate" class="text-white text-[15px] font-semibold pb-1 border-b-2 border-[#447cff] btn-press">创作</button>
+          <button id="tabWorks" class="text-white/40 text-[15px] font-medium pb-1 border-b-2 border-transparent btn-press">成片</button>
+        </div>
+
+        <button class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-[#60a5fa] font-medium btn-press" data-go="aisettings" id="homeAiBadge">
+          🤖 配置AI
+        </button>
+      </div>
+
+      <!-- 创作 Tab -->
+      <div id="homeCreateView" class="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+        <!-- 主卡：拍摄提词 -->
+        <div class="grad-card1 rounded-2xl p-5 cursor-pointer btn-press relative overflow-hidden" style="box-shadow:0 4px 24px rgba(68,124,255,0.28)" data-feature="shoot">
+          <div class="absolute right-3 top-2 text-5xl opacity-20">🎬</div>
+          <div class="relative z-10">
+            <div class="text-white/75 text-xs mb-1">AI 语音跟读 · 边看边录</div>
+            <div class="text-white text-xl font-bold mb-1">📹 拍摄提词</div>
+            <div class="text-white/65 text-[11px]">支持前后镜头、滤镜、语音跟随滚动与成片持久化保存</div>
+          </div>
+        </div>
+
+        <!-- 双卡：悬浮提词 + 全屏提词 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="grad-card2 rounded-2xl p-4 cursor-pointer btn-press relative overflow-hidden" style="box-shadow:0 2px 14px rgba(68,124,255,0.16)" data-feature="float">
+            <div class="absolute right-2 top-1 text-4xl opacity-15">🫧</div>
+            <div class="relative z-10">
+              <div class="text-white text-base font-bold mb-1">🫧 悬浮提词</div>
+              <div class="text-white/65 text-[10px] leading-snug">真·系统悬浮窗 · 浮于抖音/快手/相机上方</div>
+            </div>
+          </div>
+          <div class="grad-card3 rounded-2xl p-4 cursor-pointer btn-press relative overflow-hidden" style="box-shadow:0 2px 14px rgba(99,102,241,0.16)" data-feature="fullscreen">
+            <div class="absolute right-2 top-1 text-4xl opacity-15">📺</div>
+            <div class="relative z-10">
+              <div class="text-white text-base font-bold mb-1">📺 全屏提词</div>
+              <div class="text-white/65 text-[10px] leading-snug">大字镜像模式 · 适配提词器与演讲会议</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 四宫格功能入口 -->
+        <div class="grid grid-cols-4 gap-2 pt-0.5">
+          <button class="flex flex-col items-center gap-1.5 btn-press" data-feature="lipsync">
+            <div class="w-[52px] h-[52px] rounded-2xl glass-sm flex items-center justify-center text-2xl">🎭</div>
+            <span class="text-white/75 text-[11px]">AI对口型</span>
+          </button>
+          <button class="flex flex-col items-center gap-1.5 btn-press" data-go="extract">
+            <div class="w-[52px] h-[52px] rounded-2xl glass-sm flex items-center justify-center text-2xl">📝</div>
+            <span class="text-white/75 text-[11px]">提取文字</span>
+          </button>
+          <button class="flex flex-col items-center gap-1.5 btn-press" data-go="aiwrite">
+            <div class="w-[52px] h-[52px] rounded-2xl glass-sm flex items-center justify-center text-2xl">✍️</div>
+            <span class="text-white/75 text-[11px]">AI写台词</span>
+          </button>
+          <button class="flex flex-col items-center gap-1.5 btn-press" data-go="hotlines">
+            <div class="w-[52px] h-[52px] rounded-2xl glass-sm flex items-center justify-center text-2xl">🔥</div>
+            <span class="text-white/75 text-[11px]">热门台词</span>
+          </button>
+        </div>
+
+        <!-- 快捷条：无线遥控 -->
+        <div class="card-dark rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer btn-press" data-go="remote">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">🎮</span>
+            <div>
+              <div class="text-white text-[13px] font-semibold">无线遥控 & 蓝牙音量键</div>
+              <div class="text-white/40 text-[10px]">另一部手机扫码真遥控，或用自拍杆控制滚动</div>
+            </div>
+          </div>
+          <span class="text-white/30 text-sm">›</span>
+        </div>
+
+        <!-- 我的台词 -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-white text-[15px] font-bold">📋 我的台词</h2>
+            <div class="flex items-center gap-1.5">
+              <button id="btnNewScriptHome" class="text-[11px] px-3 py-1.5 rounded-full glass-sm text-white/85 btn-press">＋ 新建台词</button>
+              <button id="btnToggleSearch" class="w-8 h-8 rounded-full glass-sm flex items-center justify-center text-xs btn-press">🔍</button>
+            </div>
+          </div>
+          <div id="searchBox" class="mb-3 hidden">
+            <input type="text" id="searchInput" placeholder="搜索台词标题或正文..." class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-white text-[13px] outline-none focus:border-[#447cff]" />
+          </div>
+          <div id="scriptGrid" class="grid grid-cols-2 gap-3"></div>
+          <div id="emptyState" class="hidden flex-col items-center justify-center py-10 text-white/25">
+            <span class="text-4xl mb-2">📭</span>
+            <span class="text-[12px]">还没有台词，点击「新建台词」或「AI写台词」开始</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 成片 Tab -->
+      <div id="homeWorksView" class="hidden flex-1 overflow-y-auto px-4 pb-6 flex-col">
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="card-dark rounded-2xl p-3.5 text-center">
+            <div id="wsTotal" class="text-white text-xl font-bold">0</div>
+            <div class="text-white/40 text-[11px] mt-0.5">已存成片</div>
+          </div>
+          <div class="card-dark rounded-2xl p-3.5 text-center">
+            <div id="wsToday" class="text-[#60a5fa] text-xl font-bold">0</div>
+            <div class="text-white/40 text-[11px] mt-0.5">今日录制</div>
+          </div>
+        </div>
+        <div id="worksGrid" class="grid grid-cols-2 gap-3"></div>
+        <div id="worksEmpty" class="flex-1 flex flex-col items-center justify-center py-14 text-center text-white/30">
+          <div class="text-5xl mb-3">🎬</div>
+          <div class="text-[14px] text-white/60 font-medium mb-1">还没有录制作品</div>
+          <div class="text-[11px] leading-relaxed">在「拍摄提词」或「AI对口型」录制视频后<br>会自动持久保存在这里，支持一键存入手机相册</div>
+        </div>
+        <div id="worksActions" class="hidden flex gap-2 mt-4">
+          <button id="btnClearAllWorks" class="flex-1 py-2.5 rounded-xl glass-sm text-red-400/80 text-[12px] btn-press">🗑️ 清空全部成片</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 选择台词
+         ================================================================ -->
+    <div id="page-select" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">选择要提词的台词</span>
+        <button id="btnNewScriptSelect" class="text-[11px] px-3 py-1.5 rounded-full glass-sm text-white/85 btn-press">＋ 新建</button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 pb-6">
+        <div id="selectTargetHint" class="text-white/45 text-[11px] mb-3">点击任意台词即可开始</div>
+        <div id="selectGrid" class="grid grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 拍摄提词
+         ================================================================ -->
+    <div id="page-shoot" class="page has-nav">
+      <div class="flex items-center justify-between px-3 pt-2 pb-2 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" id="btnShootBack">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">📹 拍摄提词</span>
+        <button id="shootVoiceBtn" class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-white/75 btn-press">🎤 语音跟读</button>
+      </div>
+
+      <!-- 镜头 + 台词叠层 -->
+      <div class="mx-3 rounded-2xl overflow-hidden relative flex-1 min-h-0 bg-black border border-white/10">
+        <video id="cameraVideo" class="hidden absolute inset-0 w-full h-full object-cover" autoplay playsinline muted></video>
+        <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-white/25 gap-2">
+          <span class="text-5xl">📷</span>
+          <span class="text-xs">正在启动摄像头...</span>
+        </div>
+
+        <!-- 贴近顶部摄像头的提词窗，眼神更自然 -->
+        <div id="shootOverlay" class="absolute top-3 left-3 right-3 rounded-xl px-3.5 py-2.5 border border-white/15 z-10" style="background:rgba(6,6,18,0.68)">
+          <div id="shootTextViewport" class="relative overflow-hidden" style="height:128px">
+            <div class="absolute top-[34%] left-0 right-0 h-[1.5px] bg-[#447cff]/55 pointer-events-none"></div>
+            <div id="shootTextDisplay" class="text-white text-[18px] font-semibold leading-relaxed whitespace-pre-wrap text-center pt-5 pb-24 transition-transform duration-75">点击下方 📋 选择台词</div>
+          </div>
+        </div>
+
+        <!-- 语音跟读实时字幕条 -->
+        <div id="shootVoiceBadge" class="hidden absolute bottom-3 left-3 right-3 text-center bg-[#447cff]/85 text-white text-[11px] py-1 px-3 rounded-full z-20 truncate">🎤 正在聆听...</div>
+
+        <!-- 录制时长指示 -->
+        <div id="recIndicator" class="hidden absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/75 rounded-full px-3 py-1 z-30">
+          <span class="rec-dot"></span>
+          <span id="recTimer" class="text-white text-[11px] font-mono">00:00</span>
+        </div>
+
+        <!-- 倒计时大数字 -->
+        <div id="shootCountdown" class="hidden absolute inset-0 bg-black/45 flex items-center justify-center text-white text-7xl font-black z-30">3</div>
+
+        <!-- 滑块设置浮层 -->
+        <div id="shootSettings" class="hidden absolute bottom-3 left-3 right-3 bg-[#14142a]/95 backdrop-blur-md rounded-xl p-3.5 border border-white/10 z-30 space-y-2.5">
+          <div class="flex items-center gap-2 text-white/70 text-[11px]">
+            <span class="w-10">字号</span>
+            <input type="range" id="shootFontSize" min="12" max="34" value="18" class="flex-1" />
+            <span id="shootFontVal" class="w-10 text-right">18px</span>
+          </div>
+          <div class="flex items-center gap-2 text-white/70 text-[11px]">
+            <span class="w-10">速度</span>
+            <input type="range" id="shootSpeed" min="0.5" max="5" step="0.1" value="1.5" class="flex-1" />
+            <span id="shootSpeedVal" class="w-10 text-right">1.5x</span>
+          </div>
+          <div class="flex items-center gap-2 text-white/70 text-[11px]">
+            <span class="w-10">透明</span>
+            <input type="range" id="shootOpacity" min="15" max="90" value="68" class="flex-1" />
+            <span id="shootOpacityVal" class="w-10 text-right">68%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 拍摄主控区 -->
+      <div class="flex items-center justify-between px-6 py-2.5 shrink-0">
+        <button id="btnShootFilter" class="w-10 h-10 rounded-full glass-sm flex items-center justify-center text-base btn-press" title="切换滤镜">✨</button>
+        <button id="btnShootPickScript" class="w-10 h-10 rounded-full glass-sm flex items-center justify-center text-base btn-press" title="切换台词">📋</button>
+        <button id="shootRecordBtn" class="w-16 h-16 rounded-full border-[3px] border-red-500 flex items-center justify-center btn-press" style="box-shadow:0 0 20px rgba(239,68,68,0.35)">
+          <div class="w-12 h-12 rounded-full bg-red-500"></div>
+        </button>
+        <button id="btnShootSettings" class="w-10 h-10 rounded-full glass-sm flex items-center justify-center text-base btn-press" title="参数设置">⚙️</button>
+        <button id="btnShootFlip" class="w-10 h-10 rounded-full glass-sm flex items-center justify-center text-base btn-press" title="前后镜头">🔄</button>
+      </div>
+
+      <!-- 滚词快捷条 -->
+      <div class="flex items-center justify-center gap-2.5 px-4 pb-2 shrink-0">
+        <button id="playPauseBtn" class="px-3.5 py-1.5 rounded-full glass-sm text-white/80 text-[11px] btn-press">▶ 播放</button>
+        <button id="btnShootReset" class="px-3.5 py-1.5 rounded-full glass-sm text-white/80 text-[11px] btn-press">↺ 重置</button>
+        <button id="btnShootMirror" class="px-3.5 py-1.5 rounded-full glass-sm text-white/80 text-[11px] btn-press">🪞 镜像</button>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 悬浮提词（真·Android 系统悬浮窗）
+         ================================================================ -->
+    <div id="page-float" class="page has-nav">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">🫧 悬浮提词</span>
+        <button id="btnFloatPickScript" class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-white/75 btn-press">换台词</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-4 space-y-3.5">
+        <!-- 权限状态提示 -->
+        <div class="card-dark rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span id="floatPermStatus" class="text-[11px] text-white/60">检查悬浮窗状态...</span>
+          <button id="btnRequestOverlay" class="text-[11px] text-[#60a5fa] shrink-0 btn-press">授权</button>
+        </div>
+
+        <!-- 预览框 -->
+        <div class="bg-[#121226] rounded-2xl border border-[#447cff]/30 p-4 h-36 overflow-y-auto">
+          <div id="floatTextDisplay" class="text-white/90 text-[16px] leading-relaxed whitespace-pre-wrap">请先选择一条台词</div>
+        </div>
+
+        <!-- 调节滑块 -->
+        <div class="card-dark rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-white/55 text-[12px] w-10">速度</span>
+            <input type="range" id="floatSpeed" min="0.4" max="4.5" step="0.1" value="1.5" class="flex-1" />
+            <span id="floatSpeedVal" class="text-white/80 text-[11px] w-10 text-right">1.5x</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-white/55 text-[12px] w-10">字号</span>
+            <input type="range" id="floatFontSize" min="12" max="34" value="18" class="flex-1" />
+            <span id="floatFontVal" class="text-white/80 text-[11px] w-10 text-right">18px</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-white/55 text-[12px] w-10">透明</span>
+            <input type="range" id="floatOpacity" min="25" max="95" value="78" class="flex-1" />
+            <span id="floatOpacityVal" class="text-white/80 text-[11px] w-10 text-right">78%</span>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-white/55 text-[12px]">镜像文字（适配外置分光镜）</span>
+            <input type="checkbox" id="floatMirrorChk" class="w-4 h-4 accent-[#447cff]" />
+          </div>
+        </div>
+
+        <!-- 主控操作 -->
+        <div class="flex items-center gap-2">
+          <button id="btnFloatApps" class="flex-1 py-3 rounded-2xl glass-sm text-white/85 text-[12px] font-medium btn-press">📱 搭配App</button>
+          <button id="floatStartBtn" class="flex-[2] py-3.5 rounded-2xl grad-blue text-white text-[15px] font-bold btn-press" style="box-shadow:0 4px 18px rgba(68,124,255,0.3)">🫧 开始悬浮提词</button>
+          <button id="btnFloatSize" class="flex-1 py-3 rounded-2xl glass-sm text-white/85 text-[12px] font-medium btn-press">📐 <span id="floatSizeLabel">标准</span></button>
+        </div>
+
+        <div class="text-white/40 text-[11px] leading-relaxed px-1 space-y-1">
+          <div>💡 悬浮窗启动后可直接切换至抖音、快手、剪映或系统相机拍摄</div>
+          <div>• 拖动顶部栏可移动位置，拖动右下角「◢」可自由调整宽高，点「收起」可缩为迷你球</div>
+        </div>
+      </div>
+
+      <!-- 浏览器降级页内悬浮窗 -->
+      <div id="floatingWindow" class="hidden absolute bg-[#0a0a1e]/95 rounded-xl border border-[#447cff]/50 z-50 overflow-hidden shadow-2xl" style="top:64px;left:14px;right:14px;height:180px">
+        <div id="floatWinHeader" class="flex items-center justify-between px-3 py-1.5 bg-[#1a1a32] cursor-move">
+          <span class="text-white/75 text-[11px]">⠿ 提词悬浮窗（浏览器预览）</span>
+          <button id="btnCloseWebFloat" class="text-white/60 text-xs px-2">✕</button>
+        </div>
+        <div id="floatWinText" class="p-3 text-white text-[16px] leading-relaxed overflow-y-auto whitespace-pre-wrap" style="height:calc(100% - 28px)"></div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 全屏提词
+         ================================================================ -->
+    <div id="page-fullscreen" class="page has-nav">
+      <div class="flex items-center justify-between px-3 pt-2 pb-2 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" id="btnFullBack">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">📺 全屏提词</span>
+        <div class="flex items-center gap-1.5">
+          <button id="fullVoiceBtn" class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-white/80 btn-press">🎤 语音跟读</button>
+          <button id="btnFullBrowserMode" class="w-8 h-8 rounded-full glass-sm flex items-center justify-center text-sm btn-press" title="全屏">⛶</button>
+        </div>
+      </div>
+
+      <div class="flex-1 flex flex-col px-4 pb-3 space-y-3 min-h-0">
+        <div id="fullTeleArea" class="flex-1 bg-[#070712] rounded-2xl border border-white/10 relative overflow-hidden p-5">
+          <div class="absolute top-[30%] left-4 right-4 h-[1.5px] bg-[#447cff]/50 pointer-events-none z-10"></div>
+          <div id="fullTeleText" class="text-white text-[28px] font-bold leading-snug text-center whitespace-pre-wrap pt-16 pb-64 transition-transform duration-75">请先选择一条台词</div>
+          <div id="fullVoiceBadge" class="hidden absolute top-3 left-3 right-3 text-center bg-[#447cff]/85 text-white text-[11px] py-1 px-3 rounded-full z-20 truncate">🎤 语音跟读中...</div>
+          <div class="absolute bottom-3 left-4 right-4 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="fullProgressBar" class="h-full bg-[#447cff] rounded-full" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="space-y-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="text-white/50 text-[11px] w-8">速度</span>
+            <input type="range" id="fullSpeed" min="0.5" max="5" step="0.1" value="1.8" class="flex-1" />
+            <span id="fullSpeedVal" class="text-white/75 text-[11px] w-10 text-right">1.8x</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-white/50 text-[11px] w-8">字号</span>
+            <input type="range" id="fullFontSize" min="18" max="56" value="28" class="flex-1" />
+            <span id="fullFontVal" class="text-white/75 text-[11px] w-10 text-right">28px</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="fullStartBtn" class="flex-[2.2] py-3.5 rounded-2xl grad-blue text-white text-[15px] font-bold btn-press">▶ 开始提词</button>
+          <button id="btnFullReset" class="flex-1 py-3.5 rounded-2xl glass-sm text-white/80 text-[12px] btn-press">↺ 重置</button>
+          <button id="btnFullMirror" class="flex-1 py-3.5 rounded-2xl glass-sm text-white/80 text-[12px] btn-press">🪞 镜像</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 无线遥控器
+         ================================================================ -->
+    <div id="page-remote" class="page has-nav">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">🎮 遥控器</span>
+        <span class="w-9"></span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+        <!-- 手机扫码局域网遥控 -->
+        <div class="card-dark rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">📱</span>
+              <div>
+                <div class="text-white text-[14px] font-semibold">跨设备手机扫码遥控</div>
+                <div class="text-white/40 text-[11px] mt-0.5">同一 Wi-Fi 或热点下，另一部手机扫码即用</div>
+              </div>
+            </div>
+            <button id="btnToggleRemote" class="w-12 h-7 rounded-full bg-white/15 p-0.5 flex items-center transition-colors btn-press">
+              <div id="remoteSwitchDot" class="w-6 h-6 rounded-full bg-white transition-transform translate-x-0"></div>
+            </button>
+          </div>
+
+          <div id="remoteQRInfo" class="hidden pt-3 border-t border-white/10 text-center space-y-2.5">
+            <div class="text-white/60 text-[11px]">用另一台手机扫码或浏览器打开下方地址</div>
+            <div class="inline-block bg-white p-2 rounded-xl">
+              <canvas id="remoteQrCanvas" width="176" height="176"></canvas>
+            </div>
+            <div id="remoteUrl" class="text-[#60a5fa] text-[12px] break-all font-mono bg-[#0a0a18] rounded-xl px-3 py-2"></div>
+            <button id="btnCopyRemoteUrl" class="text-[11px] px-4 py-1.5 rounded-full bg-[#447cff]/20 text-[#60a5fa] btn-press">📋 复制遥控地址</button>
+          </div>
+        </div>
+
+        <!-- 蓝牙自拍杆 / 音量键遥控 -->
+        <div class="card-dark rounded-2xl p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">🔊</span>
+            <div>
+              <div class="text-white text-[14px] font-semibold">音量键 / 蓝牙自拍杆遥控</div>
+              <div class="text-white/40 text-[11px] mt-0.5">音量+ 播放/暂停 · 音量- 下翻一句（支持悬浮窗）</div>
+            </div>
+          </div>
+          <input type="checkbox" id="chkHardwareKey" class="w-5 h-5 accent-[#447cff]" checked />
+        </div>
+
+        <!-- 使用提示 -->
+        <div class="card-dark rounded-2xl p-4 space-y-2 text-[11px] text-white/50 leading-relaxed">
+          <div class="text-white text-[13px] font-semibold">💡 支持的遥控指令</div>
+          <div>• 播放 / 暂停滚动、上翻 / 下翻一句、回到开头</div>
+          <div>• 实时加减速、实时放大/缩小字号、一键镜像</div>
+          <div>• 远程控制拍摄提词「开始 / 停止录制」</div>
+          <div>• 悬浮窗运行在其他 App 上方时，同样可被另一部手机遥控！</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: AI 对口型 / 数字人播报
+         ================================================================ -->
+    <div id="page-lipsync" class="page has-nav">
+      <div class="flex items-center justify-between px-3 pt-2 pb-2 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">🎭 AI数字人播报</span>
+        <button class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-[#60a5fa] btn-press" data-go="aisettings">AI设置</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-4 space-y-3">
+        <!-- 9:16 数字人画布 -->
+        <div id="dhCanvasWrap" class="relative mx-auto rounded-2xl overflow-hidden border border-white/10" style="width:100%;max-width:270px;aspect-ratio:9/16;background:#0f0c29">
+          <canvas id="dhCanvas" class="absolute inset-0 w-full h-full"></canvas>
+          <div id="dhRecordBadge" class="hidden absolute top-3 right-3 flex items-center gap-1.5 bg-red-500/90 rounded-full px-2.5 py-1 z-10">
+            <span class="rec-dot bg-white"></span>
+            <span class="text-white text-[10px] font-bold">REC</span>
+          </div>
+          <div id="dhSpeakBadge" class="hidden absolute top-3 left-3 bg-[#447cff]/85 rounded-full px-2.5 py-1 z-10">
+            <span class="text-white text-[10px]">🔊 真实音频口型同步中</span>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-3 bg-[#0a0a18] rounded-xl p-1 gap-1" id="dhTabs">
+          <button class="dh-tab py-2 rounded-lg text-[12px] font-medium bg-[#447cff]/25 text-white" data-dhtab="dh-panel-style">🎨 形象</button>
+          <button class="dh-tab py-2 rounded-lg text-[12px] font-medium text-white/45" data-dhtab="dh-panel-ai">✨ AI写稿</button>
+          <button class="dh-tab py-2 rounded-lg text-[12px] font-medium text-white/45" data-dhtab="dh-panel-voice">🎤 语音引擎</button>
+        </div>
+
+        <!-- Tab: 形象（真人演播室主播 + 自定义真人照片） -->
+        <div id="dh-panel-style" class="dh-panel space-y-3">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-white/55 text-[11px]">🎬 演播室真人主播（点击切换）</span>
+              <label class="flex items-center gap-1.5 text-[11px] text-white/60 cursor-pointer">
+                <input type="checkbox" id="dhSubToggle" class="accent-[#447cff]" checked />
+                <span>字幕条</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-4 gap-2" id="dhStyleRow">
+              <button class="dh-style-btn rounded-xl overflow-hidden border-2 border-[#447cff] bg-[#14142a] text-left btn-press" data-style="anchor">
+                <img src="./avatars/anchor.jpg" alt="知性女主播" class="w-full aspect-[3/4] object-cover object-top" />
+                <div class="px-1 py-1 text-center text-[10px] text-white font-medium truncate">知性女主播</div>
+              </button>
+              <button class="dh-style-btn rounded-xl overflow-hidden border-2 border-transparent bg-[#14142a] text-left btn-press" data-style="business">
+                <img src="./avatars/business.jpg" alt="商务男主播" class="w-full aspect-[3/4] object-cover object-top" />
+                <div class="px-1 py-1 text-center text-[10px] text-white/75 truncate">商务男主播</div>
+              </button>
+              <button class="dh-style-btn rounded-xl overflow-hidden border-2 border-transparent bg-[#14142a] text-left btn-press" data-style="lifestyle">
+                <img src="./avatars/lifestyle.jpg" alt="生活博主" class="w-full aspect-[3/4] object-cover object-top" />
+                <div class="px-1 py-1 text-center text-[10px] text-white/75 truncate">生活博主</div>
+              </button>
+              <button class="dh-style-btn rounded-xl overflow-hidden border-2 border-transparent bg-[#14142a] text-left btn-press" data-style="tech">
+                <img src="./avatars/tech.jpg" alt="科技数码" class="w-full aspect-[3/4] object-cover object-top" />
+                <div class="px-1 py-1 text-center text-[10px] text-white/75 truncate">科技数码</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <input type="file" id="dhPhotoInput" accept="image/*" class="hidden" />
+            <input type="file" id="dhVideoInput" accept="video/*" class="hidden" />
+            <button id="btnDhPhoto" class="flex-1 py-2.5 rounded-xl border border-dashed border-[#447cff]/40 text-[#60a5fa] text-[12px] btn-press">🖼️ 上传自己照片</button>
+            <button id="btnDhVideo" class="flex-1 py-2.5 rounded-xl border border-dashed border-[#447cff]/40 text-[#60a5fa] text-[12px] btn-press">🎬 视频抽帧</button>
+            <button id="btnDhToggleCalib" class="px-3 py-2.5 rounded-xl glass-sm text-white/75 text-[11px] btn-press">🎛️ 校准</button>
+          </div>
+
+          <!-- 嘴部/眼部位置微调（上传自己照片时精准对齐） -->
+          <div id="dhPhotoControls" class="hidden card-dark rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-white/75">🎯 五官锚点微调（拖动时预览框显示虚线对齐）</span>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-white/55">
+              <span class="w-12">嘴部上下</span>
+              <input type="range" id="dhMouthY" min="0.35" max="0.72" step="0.005" value="0.453" class="flex-1" />
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-white/55">
+              <span class="w-12">嘴部宽度</span>
+              <input type="range" id="dhMouthScale" min="0.06" max="0.16" step="0.004" value="0.098" class="flex-1" />
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-white/55">
+              <span class="w-12">眼部上下</span>
+              <input type="range" id="dhEyeY" min="0.24" max="0.55" step="0.005" value="0.328" class="flex-1" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: AI写稿 -->
+        <div id="dh-panel-ai" class="dh-panel hidden space-y-2.5">
+          <input id="dhTopic" placeholder="输入播报主题，例如：冬季护肤避坑指南..." class="w-full bg-[#14142a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[13px] outline-none focus:border-[#447cff]" />
+          <div class="flex gap-2">
+            <select id="dhAiLen" class="bg-[#14142a] border border-white/10 rounded-xl px-3 py-2 text-white/80 text-[12px] outline-none">
+              <option value="short">短 (~100字)</option>
+              <option value="medium" selected>中 (~200字)</option>
+              <option value="long">长 (~380字)</option>
+            </select>
+            <button id="btnDhAiGen" class="flex-1 py-2.5 rounded-xl grad-warm text-white text-[13px] font-bold btn-press">✨ 真AI生成口播稿</button>
+          </div>
+        </div>
+
+        <!-- Tab: 语音引擎 -->
+        <div id="dh-panel-voice" class="dh-panel hidden space-y-2.5 card-dark rounded-xl p-3">
+          <div class="flex gap-2">
+            <button id="btnDhTtsNative" class="flex-1 py-2 rounded-lg text-[11px] bg-[#447cff]/25 border border-[#447cff]/50 text-white btn-press">📱 系统语音 (免费)</button>
+            <button id="btnDhTtsOnline" class="flex-1 py-2 rounded-lg text-[11px] border border-white/15 text-white/60 btn-press">☁️ 在线AI音色</button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-white/60">
+            <span>语速</span>
+            <input type="range" id="dhRate" min="0.6" max="1.8" step="0.1" value="1.0" class="flex-1" />
+            <span id="dhRateVal">1.0x</span>
+          </div>
+          <div class="text-[10px] text-white/40 leading-relaxed">
+            Android App 下「系统语音」会自动合成真实音频流，驱动嘴型同步并录制有声视频；配置硅基流动/OpenAI Key 后可切「在线AI音色」。
+          </div>
+        </div>
+
+        <!-- 播报文案 -->
+        <textarea id="dhText" rows="3" placeholder="输入或粘贴要让数字人播报的台词..." class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white text-[13px] outline-none focus:border-[#447cff] resize-none"></textarea>
+
+        <!-- 播报 / 边播边录 -->
+        <div class="flex gap-2">
+          <button id="dhSpeakBtn" class="flex-1 py-3.5 rounded-2xl grad-blue text-white text-[14px] font-bold btn-press">🔊 开始播报</button>
+          <button id="dhRecordBtn" class="flex-1 py-3.5 rounded-2xl bg-[#1a1a32] border border-red-500/40 text-red-400 text-[14px] font-bold btn-press">🎬 边播边录</button>
+        </div>
+
+        <!-- 录制结果 -->
+        <div id="dhResult" class="hidden card-dark rounded-2xl p-3 space-y-2">
+          <div class="text-white/60 text-[11px]">✅ 数字人有声视频已生成（同时已存入首页「成片」）</div>
+          <video id="dhResultVideo" class="w-full rounded-xl bg-black max-h-60" controls playsinline></video>
+          <div class="flex gap-2">
+            <button id="btnDhSaveGallery" class="flex-1 py-2.5 rounded-xl grad-blue text-white text-[12px] font-semibold btn-press">💾 保存到手机相册</button>
+            <button id="btnDhClearRes" class="px-4 py-2.5 rounded-xl glass-sm text-white/60 text-[12px] btn-press">清除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: AI 写台词（真正对接大模型 + 真实语音输入）
+         ================================================================ -->
+    <div id="page-aiwrite" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">✍️ AI智能写台词</span>
+        <button id="btnAwHistory" class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-white/75 btn-press">历史</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-3.5">
+        <!-- 语音速填 -->
+        <div class="flex items-center justify-between card-dark rounded-xl px-3.5 py-2.5">
+          <span class="text-white/60 text-[11px]">不想打字？点击直接口述创作需求</span>
+          <button id="btnAwVoice" class="px-3 py-1.5 rounded-full bg-[#447cff]/20 text-[#60a5fa] text-[11px] font-medium btn-press">🎤 语音输入</button>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[12px] text-white/70 mb-1.5">
+            <span>台词类型</span>
+            <button id="btnAwExample" class="text-[#60a5fa] text-[11px]">随机示例</button>
+          </div>
+          <input id="awType" placeholder="例如：直播带货、知识口播、好物种草、Vlog旁白..." class="w-full bg-[#14142a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[13px] outline-none focus:border-[#447cff]" />
+        </div>
+
+        <div>
+          <div class="text-[12px] text-white/70 mb-1.5">核心主题 / 关键词</div>
+          <textarea id="awKeywords" rows="2" placeholder="输入产品卖点、核心观点或故事主题..." class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white text-[13px] outline-none focus:border-[#447cff] resize-none"></textarea>
+        </div>
+
+        <div>
+          <div class="text-[12px] text-white/70 mb-1.5">风格与特殊要求（选填）</div>
+          <textarea id="awReq" rows="2" placeholder="例如：开头要有反常识钩子、语气真诚、结尾引导评论..." class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white text-[13px] outline-none focus:border-[#447cff] resize-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="text-[12px] text-white/70 mb-1.5">发布平台</div>
+            <select id="awPlatform" class="w-full bg-[#14142a] border border-white/10 rounded-xl px-3 py-2.5 text-white text-[13px] outline-none">
+              <option value="抖音">抖音</option>
+              <option value="小红书">小红书</option>
+              <option value="视频号">微信视频号</option>
+              <option value="快手">快手</option>
+              <option value="B站">哔哩哔哩</option>
+            </select>
+          </div>
+          <div>
+            <div class="text-[12px] text-white/70 mb-1.5">目标字数</div>
+            <select id="awLength" class="w-full bg-[#14142a] border border-white/10 rounded-xl px-3 py-2.5 text-white text-[13px] outline-none">
+              <option value="150">约 150 字（30秒）</option>
+              <option value="250" selected>约 250 字（1分钟）</option>
+              <option value="450">约 450 字（2分钟）</option>
+              <option value="800">约 800 字（长口播）</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btnAwGenerate" class="w-full py-3.5 rounded-2xl grad-blue text-white text-[15px] font-bold btn-press" style="box-shadow:0 4px 18px rgba(68,124,255,0.3)">✨ AI 生成爆款台词</button>
+
+        <!-- 生成结果区 -->
+        <div id="awResultBox" class="hidden card-dark rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-white text-[13px] font-semibold">✅ 生成结果</span>
+            <button id="btnAwCopy" class="text-[11px] text-[#60a5fa]">📋 复制</button>
+          </div>
+          <textarea id="awResultText" rows="7" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl p-3 text-white/90 text-[13px] leading-relaxed outline-none"></textarea>
+          <div class="flex gap-2">
+            <button id="btnAwSaveScript" class="flex-1 py-2.5 rounded-xl glass-sm text-white text-[12px] font-medium btn-press">💾 存入台词库</button>
+            <button id="btnAwUseShoot" class="flex-1 py-2.5 rounded-xl grad-blue text-white text-[12px] font-semibold btn-press">📹 直接去提词</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 提取文字（链接解析 + 音视频转文字 + 实时听写 + AI改写）
+         ================================================================ -->
+    <div id="page-extract" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">📝 提取文字 & AI改写</span>
+        <button class="text-[11px] px-2.5 py-1 rounded-full glass-sm text-[#60a5fa] btn-press" data-go="aisettings">AI设置</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+        <!-- 3种真实提取方式切换 -->
+        <div class="grid grid-cols-3 bg-[#0a0a18] rounded-xl p-1 gap-1">
+          <button class="ext-tab py-2 rounded-lg text-[11px] font-medium bg-[#447cff]/25 text-white" data-exttab="ext-link">🔗 链接解析</button>
+          <button class="ext-tab py-2 rounded-lg text-[11px] font-medium text-white/45" data-exttab="ext-file">🎧 音视频转字</button>
+          <button class="ext-tab py-2 rounded-lg text-[11px] font-medium text-white/45" data-exttab="ext-live">🎤 实时听写</button>
+        </div>
+
+        <!-- 模式 1: 链接解析 -->
+        <div id="ext-link" class="ext-panel space-y-2.5">
+          <div class="text-white/50 text-[11px]">支持 B站链接(含字幕)、抖音/快手/小红书分享口令，或直接粘贴任意文本</div>
+          <textarea id="extractUrl" rows="3" placeholder="粘贴视频分享链接或口令..." class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white text-[13px] outline-none focus:border-[#447cff] resize-none"></textarea>
+          <button id="btnDoExtractLink" class="w-full py-3 rounded-xl grad-blue text-white text-[14px] font-semibold btn-press">🔍 解析提取文案</button>
+        </div>
+
+        <!-- 模式 2: 本地音视频转文字 -->
+        <div id="ext-file" class="ext-panel hidden space-y-2.5">
+          <div class="text-white/50 text-[11px]">选择手机里的视频或音频文件（≤25MB），调用 SenseVoice / Whisper 精准转成文字</div>
+          <input type="file" id="extractMediaInput" accept="audio/*,video/*" class="hidden" />
+          <button id="btnPickMediaFile" class="w-full py-6 rounded-2xl border border-dashed border-[#447cff]/45 bg-[#14142a] text-[#60a5fa] text-[13px] font-medium btn-press">
+            📂 选择本地视频 / 音频文件开始转写
+          </button>
+          <div id="extractFileStatus" class="hidden text-center text-[11px] text-amber-400">⏳ 正在上传并转写语音，请稍候...</div>
+        </div>
+
+        <!-- 模式 3: 实时语音转台词 -->
+        <div id="ext-live" class="ext-panel hidden space-y-2.5">
+          <div class="text-white/50 text-[11px]">点击开始听写，对着麦克风口述或外放视频声音，自动实时转为文字稿</div>
+          <button id="btnLiveTranscribe" class="w-full py-3.5 rounded-xl grad-blue text-white text-[14px] font-semibold btn-press">🎤 开始实时听写</button>
+          <div id="liveTranscribeStatus" class="text-center text-[11px] text-white/40">待机中</div>
+        </div>
+
+        <!-- 提取结果 + AI洗稿改写 -->
+        <div id="extractResult" class="hidden space-y-3">
+          <div class="card-dark rounded-2xl p-3.5">
+            <div id="extractVideoTitle" class="text-white text-[14px] font-semibold line1"></div>
+            <div id="extractVideoMeta" class="text-white/40 text-[11px] mt-1"></div>
+          </div>
+
+          <div class="card-dark rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-white text-[13px] font-semibold">📋 提取到的文案（可直接编辑）</span>
+              <button id="btnCopyExtracted" class="text-[11px] px-2.5 py-1 rounded-full bg-[#447cff]/20 text-[#60a5fa]">复制</button>
+            </div>
+            <textarea id="extractedText" rows="6" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl p-3 text-white/90 text-[13px] leading-relaxed outline-none"></textarea>
+            <button id="btnSaveExtracted" class="w-full py-3 rounded-xl grad-blue text-white text-[13px] font-semibold btn-press">💾 一键保存为台词</button>
+          </div>
+
+          <!-- 真 AI 洗稿改写 -->
+          <div class="card-dark rounded-2xl p-4 space-y-3">
+            <div class="text-white text-[13px] font-semibold">🤖 AI 洗稿改写为原创口播</div>
+            <div class="flex gap-2">
+              <select id="rewriteStyle" class="flex-1 bg-[#0c0c1a] border border-white/10 rounded-xl px-3 py-2.5 text-white/85 text-[12px] outline-none">
+                <option value="">智能口语润色</option>
+                <option value="dy">抖音爆款口播风</option>
+                <option value="xhs">小红书种草风</option>
+                <option value="ks">快手接地气风</option>
+                <option value="bili">B站干货测评风</option>
+                <option value="short">精简提炼版</option>
+                <option value="expand">丰富扩写版</option>
+              </select>
+              <button id="btnAiRewrite" class="px-5 py-2.5 rounded-xl grad-blue text-white text-[12px] font-bold btn-press">✨ 改写</button>
+            </div>
+            <div id="rewriteResultBox" class="hidden space-y-2">
+              <textarea id="rewriteResultText" rows="6" class="w-full bg-[#0c0c1a] border border-[#447cff]/30 rounded-xl p-3 text-white/90 text-[13px] leading-relaxed outline-none"></textarea>
+              <div class="flex gap-2">
+                <button id="btnUseRewrite" class="flex-1 py-2 rounded-xl glass-sm text-white text-[11px] btn-press">✅ 替换原文</button>
+                <button id="btnSaveRewrite" class="flex-1 py-2 rounded-xl grad-blue text-white text-[11px] font-semibold btn-press">💾 存为新台词</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 热门台词
+         ================================================================ -->
+    <div id="page-hotlines" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">🔥 热门台词库</span>
+        <span class="w-9"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
+        <div class="hide-scrollbar overflow-x-auto pb-1">
+          <div class="flex gap-2 whitespace-nowrap" id="hotTags">
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#447cff] text-white" data-tag="all">全部</button>
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#1a1a32] text-white/60" data-tag="带货">🛒 带货</button>
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#1a1a32] text-white/60" data-tag="口播">🎬 口播</button>
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#1a1a32] text-white/60" data-tag="知识">📖 知识</button>
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#1a1a32] text-white/60" data-tag="搞笑">😂 搞笑</button>
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#1a1a32] text-white/60" data-tag="Vlog">✈️ Vlog</button>
+            <button class="hot-tag px-3 py-1.5 rounded-full text-[11px] bg-[#1a1a32] text-white/60" data-tag="剧情">📺 剧情</button>
+          </div>
+        </div>
+        <div id="hotScriptList" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 我的（纯净无VIP/无假登录拦截）
+         ================================================================ -->
+    <div id="page-mine" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">我的</span>
+        <span class="w-9"></span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+        <div class="glass-sm rounded-2xl p-4 flex items-center gap-3.5">
+          <div class="w-14 h-14 rounded-2xl grad-blue flex items-center justify-center text-2xl shrink-0">✦</div>
+          <div class="flex-1">
+            <div class="text-white text-[16px] font-bold">星宫提词器</div>
+            <div class="text-white/45 text-[11px] mt-0.5">全功能解锁版 · 本地数据安全存储</div>
+          </div>
+        </div>
+
+        <div class="card-dark rounded-2xl overflow-hidden">
+          <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer" data-go="aisettings">
+            <span class="text-white text-[14px]">🤖 AI 模型与语音 API 设置</span>
+            <span id="mineAiBrief" class="text-[#60a5fa] text-[12px]">去配置 ›</span>
+          </div>
+          <div class="menu-div"></div>
+          <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer" data-go="preferences">
+            <span class="text-white text-[14px]">⚙️ 提词偏好设置</span>
+            <span class="text-white/30 text-sm">›</span>
+          </div>
+          <div class="menu-div"></div>
+          <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer" data-go="tutorial">
+            <span class="text-white text-[14px]">📖 使用教程</span>
+            <span class="text-white/30 text-sm">›</span>
+          </div>
+        </div>
+
+        <div class="card-dark rounded-2xl overflow-hidden">
+          <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer" data-go="feedback">
+            <span class="text-white text-[14px]">💬 意见记录</span>
+            <span class="text-white/30 text-sm">›</span>
+          </div>
+          <div class="menu-div"></div>
+          <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer" data-go="about">
+            <span class="text-white text-[14px]">ℹ️ 关于星宫提词器</span>
+            <span class="text-white/30 text-[12px]">v2.0 ›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: AI 模型设置
+         ================================================================ -->
+    <div id="page-aisettings" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">🤖 AI 模型设置</span>
+        <span class="w-9"></span>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+        <div class="card-dark rounded-2xl p-4 space-y-3">
+          <div class="text-white text-[13px] font-semibold">1. 写台词 / 改写大模型</div>
+          <select id="aiProviderSelect" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3 py-2.5 text-white text-[13px] outline-none"></select>
+          <div id="aiProviderTip" class="text-[11px] text-[#60a5fa]"></div>
+
+          <div>
+            <div class="text-white/50 text-[11px] mb-1">API Key（仅存本地设备）</div>
+            <input type="password" id="aiApiKeyInput" placeholder="sk-..." class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[13px] outline-none focus:border-[#447cff]" />
+          </div>
+          <div>
+            <div class="text-white/50 text-[11px] mb-1">API 端点</div>
+            <input type="text" id="aiEndpointInput" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[12px] font-mono outline-none focus:border-[#447cff]" />
+          </div>
+          <div>
+            <div class="text-white/50 text-[11px] mb-1">模型名称</div>
+            <input type="text" id="aiModelInput" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[12px] font-mono outline-none focus:border-[#447cff]" />
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button id="btnSaveAiCfg" class="flex-1 py-2.5 rounded-xl grad-blue text-white text-[13px] font-semibold btn-press">💾 保存配置</button>
+            <button id="btnTestAiCfg" class="px-4 py-2.5 rounded-xl glass-sm text-white/85 text-[13px] btn-press">🔗 测试连接</button>
+          </div>
+          <div id="aiTestResult" class="hidden text-[11px] text-center py-1"></div>
+        </div>
+
+        <div class="card-dark rounded-2xl p-4 space-y-3">
+          <div class="text-white text-[13px] font-semibold">2. 音视频转文字 (STT) 与 在线语音 (TTS)</div>
+          <div class="text-white/40 text-[11px] leading-relaxed">
+            如上方已选「硅基流动」或「OpenAI」，此处留空将自动复用上方 API Key。
+          </div>
+          <div>
+            <div class="text-white/50 text-[11px] mb-1">STT/TTS 端点（默认硅基流动免费 SenseVoice）</div>
+            <input type="text" id="sttEndpointInput" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3 py-2 text-white text-[12px] font-mono outline-none" />
+          </div>
+          <div>
+            <div class="text-white/50 text-[11px] mb-1">STT/TTS 专用 Key（可选，留空复用上方 Key）</div>
+            <input type="password" id="sttApiKeyInput" placeholder="留空则复用上方 API Key" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3 py-2 text-white text-[12px] outline-none" />
+          </div>
+          <div>
+            <div class="text-white/50 text-[11px] mb-1">语音转文字模型</div>
+            <input type="text" id="sttModelInput" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3 py-2 text-white text-[12px] font-mono outline-none" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PAGE: 偏好设置 / 教程 / 反馈 / 关于
+         ================================================================ -->
+    <div id="page-preferences" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">⚙️ 偏好设置</span>
+        <span class="w-9"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+        <div class="card-dark rounded-2xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-white/80 text-[13px]">录制前倒计时</span>
+            <select id="prefCountdown" class="bg-[#0c0c1a] border border-white/10 rounded-lg px-3 py-1.5 text-white text-[12px]">
+              <option value="0">关闭</option>
+              <option value="3">3 秒</option>
+              <option value="5">5 秒</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-white/70 text-[12px] w-16">默认字号</span>
+            <input type="range" id="prefFontSize" min="14" max="36" value="20" class="flex-1" />
+            <span id="prefFontVal" class="text-white/80 text-[12px] w-10 text-right">20px</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-white/70 text-[12px] w-16">默认滚速</span>
+            <input type="range" id="prefSpeed" min="0.5" max="4" step="0.1" value="1.5" class="flex-1" />
+            <span id="prefSpeedVal" class="text-white/80 text-[12px] w-10 text-right">1.5x</span>
+          </div>
+          <button id="btnSavePrefs" class="w-full py-2.5 rounded-xl grad-blue text-white text-[13px] font-semibold btn-press">保存偏好</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-tutorial" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">📖 使用教程</span>
+        <span class="w-9"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-3 text-[12px] text-white/70 leading-relaxed">
+        <div class="card-dark rounded-2xl p-4 space-y-1.5">
+          <div class="text-white font-semibold text-[14px]">1. 如何在抖音/快手上方悬浮提词？</div>
+          <div>进入「悬浮提词」→ 点击「开始悬浮提词」→ 首次按提示在系统设置里开启悬浮窗权限 → 返回再点启动 → 点击「搭配App」一键跳转抖音/快手/相机，悬浮窗会一直置顶显示。</div>
+        </div>
+        <div class="card-dark rounded-2xl p-4 space-y-1.5">
+          <div class="text-white font-semibold text-[14px]">2. 怎么用 AI 语音跟随滚动？</div>
+          <div>在「拍摄提词」或「全屏提词」右上角点击「🎤 语音跟读」，对着麦克风念台词，台词会实时高亮已读内容并跟随你的语速自动滚动，停顿即停。</div>
+        </div>
+        <div class="card-dark rounded-2xl p-4 space-y-1.5">
+          <div class="text-white font-semibold text-[14px]">3. 怎么让 AI 写台词 / 改写 / 语音转文字真正可用？</div>
+          <div>进入「我的 → AI模型设置」，填入 DeepSeek 或硅基流动 API Key 并点「测试连接」通过即可。</div>
+        </div>
+        <div class="card-dark rounded-2xl p-4 space-y-1.5">
+          <div class="text-white font-semibold text-[14px]">4. 两部手机如何无线遥控？</div>
+          <div>确保两台手机连同一个 Wi-Fi（或一台开热点给另一台），在提词手机打开「遥控器」开关，另一台手机扫二维码即可直接遥控播放、调速、翻页和录屏。</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-feedback" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">💬 意见记录</span>
+        <span class="w-9"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
+        <textarea id="fbText" rows="4" placeholder="记录使用中遇到的问题或想加的新功能..." class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white text-[13px] outline-none"></textarea>
+        <button id="btnSubmitFb" class="w-full py-3 rounded-xl grad-blue text-white text-[14px] font-semibold btn-press">保存记录</button>
+        <div id="fbList" class="space-y-2 pt-2"></div>
+      </div>
+    </div>
+
+    <div id="page-about" class="page">
+      <div class="flex items-center justify-between px-3 pt-3 pb-3 shrink-0">
+        <button class="w-9 h-9 flex items-center justify-center btn-press" data-back>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="text-white text-[16px] font-semibold">ℹ️ 关于</span>
+        <span class="w-9"></span>
+      </div>
+      <div class="flex-1 flex flex-col items-center justify-center px-6 text-center space-y-3">
+        <div class="w-20 h-20 rounded-3xl grad-blue flex items-center justify-center text-4xl shadow-lg">✦</div>
+        <div class="text-white text-xl font-bold">星宫提词器 v2.0</div>
+        <div class="text-white/45 text-[12px] leading-relaxed">
+          重构版 Android 智能提词器<br>
+          支持系统级悬浮窗 · AI语音跟读 · 拍摄成片 · 跨设备无线遥控 · 真实大模型写稿与改写 · 真实音频口型数字人
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         底部导航栏（功能页展示）
+         ================================================================ -->
+    <div id="bottomNav" class="bottom-nav">
+      <div class="nav-item" data-nav="lipsync"><span class="text-lg">🎭</span><span>对口型</span></div>
+      <div class="nav-item" data-nav="shoot"><span class="text-lg">📹</span><span>拍摄提词</span></div>
+      <div class="nav-item" data-nav="float"><span class="text-lg">🫧</span><span>悬浮提词</span></div>
+      <div class="nav-item" data-nav="fullscreen"><span class="text-lg">📺</span><span>全屏提词</span></div>
+      <div class="nav-item" data-nav="remote"><span class="text-lg">🎮</span><span>遥控器</span></div>
+    </div>
+
+    <!-- ================================================================
+         弹窗：新建 / 编辑台词
+         ================================================================ -->
+    <div id="scriptModal" class="modal-overlay">
+      <div class="w-full max-w-[370px] bg-[#14142a] border border-white/10 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span id="scriptModalTitle" class="text-white text-[15px] font-bold">新建台词</span>
+          <button id="btnCloseScriptModal" class="text-white/50 text-lg px-2">✕</button>
+        </div>
+        <input id="editScriptTitle" placeholder="台词标题（例如：周一口播稿）" class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-[13px] outline-none focus:border-[#447cff]" />
+        <textarea id="editScriptContent" rows="7" placeholder="在这里输入或粘贴口播台词内容..." class="w-full bg-[#0c0c1a] border border-white/10 rounded-xl p-3 text-white text-[13px] leading-relaxed outline-none focus:border-[#447cff] resize-none"></textarea>
+        <div class="flex gap-2">
+          <button id="btnCancelScript" class="flex-1 py-2.5 rounded-xl glass-sm text-white/70 text-[13px]">取消</button>
+          <button id="btnSaveScript" class="flex-1 py-2.5 rounded-xl grad-blue text-white text-[13px] font-bold">💾 保存台词</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         弹窗：成片视频播放器
+         ================================================================ -->
+    <div id="worksPlayerModal" class="modal-overlay">
+      <div class="w-full max-w-[380px] bg-[#14142a] border border-white/10 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span id="wpTitle" class="text-white text-[14px] font-bold truncate pr-2">成片预览</span>
+          <button id="btnCloseWp" class="text-white/60 text-lg px-2">✕</button>
+        </div>
+        <video id="wpVideo" controls playsinline class="w-full rounded-xl bg-black max-h-[55vh]"></video>
+        <div class="flex gap-2">
+          <button id="btnWpSaveGallery" class="flex-1 py-2.5 rounded-xl grad-blue text-white text-[12px] font-bold btn-press">💾 存到手机相册</button>
+          <button id="btnWpDelete" class="px-4 py-2.5 rounded-xl bg-red-500/15 text-red-400 text-[12px] btn-press">🗑️ 删除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         底部抽屉：悬浮窗搭配拍摄 App
+         ================================================================ -->
+    <div id="softSheet" class="sheet-overlay">
+      <div class="sheet-panel p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-white text-[15px] font-bold">📱 一键开启悬浮窗并打开拍摄 App</span>
+          <button class="text-white/50 text-lg px-2" data-close-sheet>✕</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <button class="companion-btn card-dark rounded-xl py-3 flex flex-col items-center gap-1 btn-press" data-app="douyin"><span class="text-2xl">🎵</span><span class="text-white/80 text-[11px]">抖音</span></button>
+          <button class="companion-btn card-dark rounded-xl py-3 flex flex-col items-center gap-1 btn-press" data-app="kuaishou"><span class="text-2xl">⚡</span><span class="text-white/80 text-[11px]">快手</span></button>
+          <button class="companion-btn card-dark rounded-xl py-3 flex flex-col items-center gap-1 btn-press" data-app="cut"><span class="text-2xl">✂️</span><span class="text-white/80 text-[11px]">剪映</span></button>
+          <button class="companion-btn card-dark rounded-xl py-3 flex flex-col items-center gap-1 btn-press" data-app="xhs"><span class="text-2xl">📕</span><span class="text-white/80 text-[11px]">小红书</span></button>
+          <button class="companion-btn card-dark rounded-xl py-3 flex flex-col items-center gap-1 btn-press" data-app="bilibili"><span class="text-2xl">📺</span><span class="text-white/80 text-[11px]">哔哩哔哩</span></button>
+          <button class="companion-btn card-dark rounded-xl py-3 flex flex-col items-center gap-1 btn-press" data-app="camera"><span class="text-2xl">📷</span><span class="text-white/80 text-[11px]">系统相机</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部抽屉：悬浮窗尺寸 -->
+    <div id="sizeSheet" class="sheet-overlay">
+      <div class="sheet-panel p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-white text-[15px] font-bold">📐 悬浮窗预设大小</span>
+          <button class="text-white/50 text-lg px-2" data-close-sheet>✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button class="float-size-btn card-dark rounded-xl py-3 text-white text-[13px] btn-press" data-size="sm">紧凑小窗 (270×150)</button>
+          <button class="float-size-btn card-dark rounded-xl py-3 text-white text-[13px] btn-press" data-size="md">标准竖屏 (315×205)</button>
+          <button class="float-size-btn card-dark rounded-xl py-3 text-white text-[13px] btn-press" data-size="lg">大号清晰 (345×270)</button>
+          <button class="float-size-btn card-dark rounded-xl py-3 text-white text-[13px] btn-press" data-size="wide">直播宽条 (360×165)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部抽屉：AI写台词历史 -->
+    <div id="awHistorySheet" class="sheet-overlay">
+      <div class="sheet-panel p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-white text-[15px] font-bold">🕒 AI 写台词历史</span>
+          <button class="text-white/50 text-lg px-2" data-close-sheet>✕</button>
+        </div>
+        <div id="awHistoryList" class="overflow-y-auto space-y-2 max-h-[55vh]"></div>
+      </div>
+    </div>
+
+    <!-- 全局 Toast -->
+    <div id="toastBox"></div>
+  </div>
+</div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

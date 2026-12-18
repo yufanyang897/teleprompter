@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>我的 — AI提词器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{accent:'#447cff',card:'#242438',dark:'#12121d',muted:'#b8b8d0'}}}}</script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:#080816;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+    ::-webkit-scrollbar{width:0;height:0}
+    .phone-box{width:100%;max-width:400px;height:95vh;max-height:860px;margin:0 auto;
+      background:linear-gradient(180deg,#0a0a1a 0%,#12121d 40%,#12121d 100%);
+      border-radius:36px;overflow:hidden;position:relative;
+      border:6px solid #1a1a2e;box-shadow:0 0 60px rgba(68,124,255,0.08)}
+    .glass-sm{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.05)}
+    .grad-blue{background:linear-gradient(135deg,#447cff,#6366f1,#8b5cf6)}
+    .btn-press:active{transform:scale(.95);opacity:.85}
+    .menu-div{height:1px;background:rgba(255,255,255,0.04);margin:0 16px}
+    .menu-row:active{background:rgba(255,255,255,0.03)}
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-1">
+
+<div class="phone-box">
+
+  <!-- 导航栏 -->
+  <div class="flex items-center justify-between px-3 pt-1 pb-3">
+    <button class="w-8 h-8 flex items-center justify-center btn-press">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </button>
+    <span class="text-white text-[17px] font-semibold">我的</span>
+    <span class="w-8"></span>
+  </div>
+
+  <!-- 内容区 -->
+  <div class="overflow-y-auto px-4 pb-4 space-y-4" style="height:calc(100% - 144px)">
+    <!-- 用户信息卡 -->
+    <div class="glass-sm rounded-2xl p-4 flex items-center gap-3">
+      <div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#ff6b6b] to-[#ff8e53] flex items-center justify-center text-2xl flex-shrink-0">👤</div>
+      <div class="flex-1 min-w-0"><div class="text-white text-[15px] font-semibold">创作者</div><div class="text-muted text-[11px] mt-0.5">登录以解锁全部功能</div></div>
+      <span class="text-[11px] px-3 py-1 rounded-full bg-[#447cff]/20 text-[#447cff] font-medium flex-shrink-0">登录</span>
+    </div>
+
+    <!-- 菜单组1 -->
+    <div class="bg-[#1a1a32] rounded-2xl overflow-hidden border border-white/[0.04]">
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.5 7.5L22 12l-6.5 2.5L12 22l-3.5-7.5L2 12l6.5-2.5z"/></svg><span class="text-white text-[14px]">会员中心</span></div>
+        <div class="flex items-center gap-1.5"><span class="text-white/25 text-[12px]">未开通</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+      <div class="menu-div"></div>
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span class="text-white text-[14px]">我的账号</span></div>
+        <div class="flex items-center gap-1.5"><span class="text-white/25 text-[12px]">登录</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+    </div>
+
+    <!-- 菜单组2 -->
+    <div class="bg-[#1a1a32] rounded-2xl overflow-hidden border border-white/[0.04]">
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="text-white text-[14px]">使用教程</span></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+      <div class="menu-div"></div>
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="text-white text-[14px]">多语言切换</span></div>
+        <div class="flex items-center gap-1.5"><span class="text-white/25 text-[12px]">简体中文</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></div>
+      </div>
+      <div class="menu-div"></div>
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="text-white text-[14px]">偏好设置</span></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+    </div>
+
+    <!-- 菜单组3 -->
+    <div class="bg-[#1a1a32] rounded-2xl overflow-hidden border border-white/[0.04]">
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg><span class="text-white text-[14px]">分享给朋友</span></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+      <div class="menu-div"></div>
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="text-white text-[14px]">客服&意见反馈</span></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+      <div class="menu-div"></div>
+      <div class="menu-row flex items-center justify-between px-4 py-3.5 cursor-pointer btn-press">
+        <div class="flex items-center gap-3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="text-white text-[14px]">关于</span></div>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+    </div>
+
+    <div class="h-4"></div>
+  </div>
+
+  <!-- 底部导航栏 -->
+  <div class="absolute bottom-0 left-0 right-0 bg-[#0a0a1e]/97 backdrop-blur-md border-t border-white/5
+              flex items-center justify-around px-1 pt-1.5 pb-3 z-20">
+    <div class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35"><span class="text-lg">🎭</span><span class="text-[9px] font-medium">对口型</span></div>
+    <div class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35"><span class="text-lg">📹</span><span class="text-[9px] font-medium">拍摄提词</span></div>
+    <div class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35"><span class="text-lg">🫧</span><span class="text-[9px] font-medium">悬浮提词</span></div>
+    <div class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35"><span class="text-lg">📺</span><span class="text-[9px] font-medium">全屏提词</span></div>
+    <div class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35"><span class="text-lg">🎮</span><span class="text-[9px] font-medium">遥控器</span></div>
+  </div>
+
+</div>
+</body>
+</html>

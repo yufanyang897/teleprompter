@@ -1,0 +1,41 @@
+{
+  "name": "星宫提词器",
+  "short_name": "星宫提词器",
+  "description": "AI智能提词器 — 拍摄提词、悬浮提词、全屏提词、AI写台词、AI对口型",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060612",
+  "theme_color": "#447cff",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/launch.png",
+      "sizes": "1170x2532",
+      "type": "image/png",
+      "platform": "narrow"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "display_override": ["standalone", "minimal-ui"]
+}

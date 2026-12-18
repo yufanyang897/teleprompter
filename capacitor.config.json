@@ -1,10 +1,12 @@
 {
-  "appId": "com.teleprompter.smartcue",
-  "appName": "智能提词器",
-  "webDir": ".",
-  "backgroundColor": "#000000",
+  "appId": "com.xinggong.teleprompter",
+  "appName": "星宫提词器",
+  "webDir": "www",
+  "backgroundColor": "#060612",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "iosScheme": "https",
+    "cleartext": true
   },
   "ios": {
     "contentInset": "always",
@@ -13,17 +15,17 @@
     "limitsNavigationsToAppBoundDomains": true
   },
   "android": {
-    "backgroundColor": "#000000",
-    "allowMixedContent": false
+    "backgroundColor": "#060612",
+    "allowMixedContent": true
   },
   "plugins": {
-    "SplashScreen": {
-      "launchShowDuration": 1000,
-      "backgroundColor": "#000000",
-      "showSpinner": false
+    "CapacitorHttp": {
+      "enabled": true
     },
-    "Keyboard": {
-      "resize": "none"
+    "SplashScreen": {
+      "launchShowDuration": 500,
+      "backgroundColor": "#060612",
+      "launchAutoHide": true
     }
   }
 }

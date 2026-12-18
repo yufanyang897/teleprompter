@@ -713,211 +713,167 @@
 <div id="page-lipsync" class="page has-nav flex-col">
   <div class="flex items-center justify-between px-3 pt-2 pb-2 shrink-0">
     <button class="w-8 h-8 flex items-center justify-center btn-press" onclick="goBack()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
-    <span class="text-white text-[17px] font-semibold" data-i18n="lipsync.title">AI对口型</span>
-    <span class="text-[#447cff] text-[11px] cursor-pointer btn-press" onclick="toggleLocalModelSettings()">⚙️ 模型设置</span>
+    <span class="text-white text-[17px] font-semibold">🤖 数字人播报</span>
+    <button class="w-8 h-8 flex items-center justify-center btn-press text-white/60 text-lg" onclick="dhToggleSettings()">⚙️</button>
   </div>
-  <div class="flex-1 overflow-y-auto px-4 pb-2 space-y-4">
-    <!-- 本地模型状态栏 -->
-    <div class="flex items-center justify-between bg-[#1a1a32] rounded-xl px-3 py-2 border border-white/[0.04]">
-      <span class="text-white/40 text-[10px]">🧠 本地模型</span>
-      <div class="flex items-center gap-1.5 flex-wrap justify-end" id="localModelStatus">
-        <span class="px-2 py-0.5 rounded-full text-[10px]" style="background:rgba(68,124,255,0.1)">🎬 视频: 模拟</span>
-        <span class="px-2 py-0.5 rounded-full text-[10px]" style="background:rgba(68,124,255,0.1)">🔊 浏览器TTS</span>
+  <div class="flex-1 overflow-y-auto px-4 pb-2 space-y-3">
+    <!-- Canvas 区域 -->
+    <div class="relative mx-auto rounded-2xl overflow-hidden" id="dhCanvasWrap" style="width:100%;max-width:360px;aspect-ratio:9/16;background:linear-gradient(180deg,#0f0c29,#1a1040,#0f0c29)">
+      <canvas id="dhCanvas" class="absolute inset-0 w-full h-full"></canvas>
+      <div id="dhRecordBadge" class="hidden absolute top-3 right-3 flex items-center gap-1.5 bg-red-500/90 rounded-full px-2.5 py-1 z-10">
+        <span class="w-2 h-2 rounded-full bg-white" id="dhRecDot"></span>
+        <span class="text-white text-[10px] font-medium">REC</span>
+      </div>
+      <div id="dhSpeakBadge" class="hidden absolute top-3 left-3 bg-[#447cff]/80 rounded-full px-2.5 py-1 z-10">
+        <span class="text-white text-[10px]">🔊 播报中</span>
       </div>
     </div>
 
-    <!-- 本地模型设置面板（折叠） -->
-    <div id="localModelSettings" class="bg-[#1a1a32] rounded-2xl border border-white/[0.04] p-4 hidden space-y-4">
-      <div class="text-white text-[13px] font-semibold mb-2">🔧 本地模型接入设置</div>
+    <!-- Tab 导航 -->
+    <div class="flex bg-[#0a0a18] rounded-xl p-0.5" id="dhTabs">
+      <button class="flex-1 py-2 rounded-[10px] text-[12px] font-medium transition-all dh-tab active" data-tab="tab-style" onclick="dhSwitchTab('tab-style',this)">🎨 形象</button>
+      <button class="flex-1 py-2 rounded-[10px] text-[12px] font-medium transition-all dh-tab text-white/40" data-tab="tab-ai" onclick="dhSwitchTab('tab-ai',this)">✨ AI生成</button>
+      <button class="flex-1 py-2 rounded-[10px] text-[12px] font-medium transition-all dh-tab text-white/40" data-tab="tab-voice" onclick="dhSwitchTab('tab-voice',this)">🎤 语音</button>
+      <button class="flex-1 py-2 rounded-[10px] text-[12px] font-medium transition-all dh-tab text-white/40" data-tab="tab-settings" onclick="dhSwitchTab('tab-settings',this)">🔑 设置</button>
+    </div>
 
-      <!-- Sonic 视频模型 -->
+    <!-- Tab: 形象 -->
+    <div id="tab-style" class="dh-tab-content space-y-3">
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-2"><span class="text-lg">🎬</span><div><div class="text-white text-[12px] font-medium">Sonic 视频对口型模型</div><div class="text-white/25 text-[10px]">本地GPU推理 · 高质量唇形匹配</div></div></div>
-          <div class="w-11 h-6 rounded-full cursor-pointer btn-press flex items-center px-0.5 transition-all" id="sonicToggle" style="background:rgba(255,255,255,0.1)" onclick="toggleSonic()"><div class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform" id="sonicToggleDot"></div></div>
-        </div>
-        <div id="sonicConfig" class="hidden ml-7 space-y-2 mt-2">
-          <input type="text" id="sonicEndpoint" placeholder="Sonic服务器地址 (默认 http://localhost:8765)" class="w-full bg-[#0a0a18] border border-white/10 rounded-xl px-3 py-2.5 text-white text-[12px] outline-none focus:border-[#447cff]/40">
-          <button class="text-[11px] px-3 py-1.5 rounded-full bg-[#447cff]/20 text-[#447cff] btn-press" onclick="testSonicConnection()">🔌 测试连接</button>
-          <div id="sonicTestResult" class="text-white/30 text-[10px] hidden"></div>
+        <div class="text-white/40 text-[10px] mb-1.5">🎨 预设风格</div>
+        <div class="flex gap-2 flex-wrap" id="dhStyleRow">
+          <button class="dh-style-btn px-3 py-1.5 rounded-full text-[11px] border border-white/15 text-white/60 btn-press active" data-style="business" onclick="dhSetStyle('business',this)">💼 商务</button>
+          <button class="dh-style-btn px-3 py-1.5 rounded-full text-[11px] border border-white/15 text-white/60 btn-press" data-style="casual" onclick="dhSetStyle('casual',this)">👕 休闲</button>
+          <button class="dh-style-btn px-3 py-1.5 rounded-full text-[11px] border border-white/15 text-white/60 btn-press" data-style="cute" onclick="dhSetStyle('cute',this)">🌟 可爱</button>
+          <button class="dh-style-btn px-3 py-1.5 rounded-full text-[11px] border border-white/15 text-white/60 btn-press" data-style="tech" onclick="dhSetStyle('tech',this)">🚀 科技</button>
         </div>
       </div>
-
-      <div class="menu-div"></div>
-
-      <!-- TTS 语音后端选择 -->
       <div>
-        <div class="flex items-center gap-2 mb-3"><span class="text-lg">🔊</span><div><div class="text-white text-[12px] font-medium">文字转语音后端</div><div class="text-white/25 text-[10px]">选择最优语音引擎</div></div></div>
-        <div class="grid grid-cols-3 gap-2" id="ttsBackendSelector">
-          <div id="ttsBackend-browser" class="py-2.5 px-2 rounded-xl bg-[#0a0a18] border-2 border-[#447cff] cursor-pointer btn-press text-center" onclick="selectTtsBackend('browser')">
-            <div class="text-lg mb-0.5">🌐</div><div class="text-white text-[10px]">浏览器</div><div class="text-white/25 text-[9px]">系统语音</div>
-          </div>
-          <div id="ttsBackend-piper" class="py-2.5 px-2 rounded-xl bg-[#0a0a18] border-2 border-transparent cursor-pointer btn-press text-center" onclick="selectTtsBackend('piper')">
-            <div class="text-lg mb-0.5">🥧</div><div class="text-white text-[10px]">Piper TTS</div><div class="text-white/25 text-[9px]">本地服务器</div>
-          </div>
-          <div id="ttsBackend-clone" class="py-2.5 px-2 rounded-xl bg-[#0a0a18] border-2 border-transparent cursor-pointer btn-press text-center" onclick="selectTtsBackend('clone')">
-            <div class="text-lg mb-0.5">🧬</div><div class="text-white text-[10px]">声音克隆</div><div class="text-white/25 text-[9px]">我的声音</div>
-          </div>
+        <div class="text-white/40 text-[10px] mb-1.5">📷 上传形象（照片生成数字人）</div>
+        <div class="flex gap-2">
+          <input type="file" id="dhPhotoInput" accept="image/*" style="position:absolute;opacity:0;width:0;height:0;overflow:hidden" onchange="dhUploadPhoto(this)">
+          <button class="flex-1 py-2.5 rounded-xl border border-dashed border-[#447cff]/30 text-[#447cff] text-[12px] btn-press flex items-center justify-center gap-1" onclick="document.getElementById('dhPhotoInput').click()">🖼️ 上传照片</button>
+          <input type="file" id="dhVideoInput" accept="video/*" style="position:absolute;opacity:0;width:0;height:0;overflow:hidden" onchange="dhUploadVideo(this)">
+          <button class="flex-1 py-2.5 rounded-xl border border-dashed border-[#447cff]/30 text-[#447cff] text-[12px] btn-press flex items-center justify-center gap-1" onclick="document.getElementById('dhVideoInput').click()">🎬 上传视频</button>
         </div>
-        <!-- Piper 配置 -->
-        <div id="piperConfig" class="hidden ml-1 mt-2 space-y-2">
-          <input type="text" id="piperEndpoint" placeholder="Piper TTS服务器 (默认 http://localhost:5000)" class="w-full bg-[#0a0a18] border border-white/10 rounded-xl px-3 py-2.5 text-white text-[12px] outline-none focus:border-[#447cff]/40">
-          <button class="text-[11px] px-3 py-1.5 rounded-full bg-[#447cff]/20 text-[#447cff] btn-press" onclick="testPiperConnection()">🔌 测试连接</button>
-        </div>
+        <div id="dhPhotoInfo" class="hidden text-white/30 text-[10px] mt-1 text-center"></div>
+        <button id="dhClearPhoto" class="hidden w-full mt-1.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400/70 text-[11px] btn-press" onclick="dhClearPhoto()">🗑 清除形象照片</button>
       </div>
+    </div>
 
-      <div class="menu-div"></div>
-
-      <!-- 声音克隆配置 -->
+    <!-- Tab: AI生成 -->
+    <div id="tab-ai" class="dh-tab-content space-y-3" style="display:none">
       <div>
-        <div class="flex items-center gap-2 mb-3"><span class="text-lg">🧬</span><div><div class="text-white text-[12px] font-medium">声音克隆服务</div><div class="text-white/25 text-[10px]">录制声音样本 → 训练克隆模型 → 用你的声音配音</div></div></div>
-        <div class="ml-1 space-y-2">
-          <input type="text" id="cloneEndpoint" placeholder="克隆服务器 (默认 http://localhost:7860)" class="w-full bg-[#0a0a18] border border-white/10 rounded-xl px-3 py-2.5 text-white text-[12px] outline-none focus:border-[#447cff]/40">
-          <div id="cloneVoiceInfo" class="text-white/30 text-[10px] hidden"></div>
-          <button class="text-[11px] px-3 py-1.5 rounded-full bg-[#447cff]/20 text-[#447cff] btn-press" onclick="testCloneConnection()">🔌 测试连接</button>
-        </div>
+        <div class="text-white/40 text-[10px] mb-1.5">💡 播报主题</div>
+        <input id="dhTopic" class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white/80 text-[13px] outline-none focus:border-[#447cff]/40" placeholder="输入主题，AI自动生成播报文案...">
       </div>
-
-      <div class="menu-div"></div>
-
-
-
-      <button class="w-full py-3 rounded-xl grad-blue text-white text-[13px] font-semibold btn-press" onclick="saveLocalModelConfig()">💾 保存本地模型配置</button>
+      <div class="flex gap-2 items-end">
+        <div class="flex-1">
+          <div class="text-white/40 text-[10px] mb-1.5">📝 文案长度</div>
+          <div class="flex gap-1" id="dhLenRow">
+            <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-len-btn active" data-len="short" onclick="dhSetLen('short',this)">短 (~100字)</button>
+            <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-len-btn" data-len="medium" onclick="dhSetLen('medium',this)">中 (~200字)</button>
+            <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-len-btn" data-len="long" onclick="dhSetLen('long',this)">长 (~400字)</button>
+          </div>
+        </div>
+        <button id="dhAiGenBtn" class="py-2.5 px-5 rounded-xl text-[13px] font-bold btn-press flex items-center gap-1.5" style="background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;box-shadow:0 2px 12px rgba(245,158,11,0.25)" onclick="dhAiGenerate()">✨ AI生成</button>
+      </div>
+      <div id="dhAiStatus" class="hidden text-center text-[11px] text-[#f59e0b]">
+        <span class="inline-block animate-pulse">⏳ AI正在生成文案...</span>
+      </div>
+      <div id="dhAiResult" class="hidden">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-white/40 text-[10px]">✅ 生成结果</span>
+          <button class="text-[#447cff] text-[10px] btn-press" onclick="dhUseAiResult()">📋 使用此文案</button>
+        </div>
+        <div id="dhAiResultText" class="bg-[#14142a] border border-[#447cff]/20 rounded-xl p-3 text-white/70 text-[13px] leading-relaxed max-h-32 overflow-y-auto"></div>
+      </div>
     </div>
 
-    <!-- 上传视频模板 -->
+    <!-- Tab: 语音 -->
+    <div id="tab-voice" class="dh-tab-content space-y-3" style="display:none">
+      <div>
+        <div class="text-white/40 text-[10px] mb-1.5">🔊 语音引擎</div>
+        <div class="flex gap-2" id="dhTtsProvider">
+          <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-tts-btn active" data-tts="system" onclick="dhSetTts('system',this)">📢 系统语音</button>
+          <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-tts-btn" data-tts="edge" onclick="dhSetTts('edge',this)">🌐 Edge TTS</button>
+        </div>
+        <div id="dhEdgeVoices" class="hidden mt-2 space-y-1 max-h-24 overflow-y-auto rounded-xl bg-[#0a0a18] p-1.5">
+          <button class="w-full text-left px-3 py-2 rounded-lg text-[11px] text-white/60 btn-press dh-edge-voice active" data-voice="zh-CN-XiaoxiaoNeural" onclick="dhSelectEdgeVoice('zh-CN-XiaoxiaoNeural',this)">🎤 晓晓 (女声·温柔)</button>
+          <button class="w-full text-left px-3 py-2 rounded-lg text-[11px] text-white/60 btn-press dh-edge-voice" data-voice="zh-CN-YunxiNeural" onclick="dhSelectEdgeVoice('zh-CN-YunxiNeural',this)">🎤 云希 (男声·稳重)</button>
+          <button class="w-full text-left px-3 py-2 rounded-lg text-[11px] text-white/60 btn-press dh-edge-voice" data-voice="zh-CN-XiaoyiNeural" onclick="dhSelectEdgeVoice('zh-CN-XiaoyiNeural',this)">🎤 晓依 (女声·活泼)</button>
+          <button class="w-full text-left px-3 py-2 rounded-lg text-[11px] text-white/60 btn-press dh-edge-voice" data-voice="zh-CN-YunjianNeural" onclick="dhSelectEdgeVoice('zh-CN-YunjianNeural',this)">🎤 云健 (男声·新闻)</button>
+        </div>
+      </div>
+      <div id="dhSystemVoices">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-white/40 text-[10px]">🎤 系统语音选择</span>
+          <span class="text-[#447cff] text-[10px] cursor-pointer btn-press" onclick="buildVoicePicker()">🔄 刷新</span>
+        </div>
+        <div id="voicePicker" class="max-h-32 overflow-y-auto space-y-1 rounded-xl bg-[#0a0a18] p-1.5">
+          <span class="text-white/25 text-[11px]">⏳ 加载语音列表中...</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-white/40 text-[11px]">
+        <span>语速</span>
+        <input type="range" id="dhRate" min="0.5" max="2" step="0.1" value="1" class="flex-1" oninput="document.getElementById('dhRateVal').textContent=this.value">
+        <span id="dhRateVal">1</span>
+      </div>
+    </div>
+
+    <!-- Tab: 设置 -->
+    <div id="tab-settings" class="dh-tab-content space-y-3" style="display:none">
+      <div>
+        <div class="text-white/40 text-[10px] mb-1.5">🤖 AI 模型提供商</div>
+        <div class="flex gap-1" id="dhAiProvider">
+          <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-provider-btn active" data-provider="openai" onclick="dhSetProvider('openai',this)">OpenAI</button>
+          <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-provider-btn" data-provider="deepseek" onclick="dhSetProvider('deepseek',this)">DeepSeek</button>
+          <button class="flex-1 py-2 rounded-lg text-[11px] border border-white/10 text-white/50 btn-press dh-provider-btn" data-provider="custom" onclick="dhSetProvider('custom',this)">自定义</button>
+        </div>
+      </div>
+      <div id="dhCustomEndpoint" class="hidden">
+        <div class="text-white/40 text-[10px] mb-1">🌐 API 地址</div>
+        <input id="dhApiEndpoint" class="w-full bg-[#14142a] border border-white/10 rounded-xl p-2.5 text-white/70 text-[12px] outline-none focus:border-[#447cff]/40" placeholder="https://api.openai.com/v1">
+      </div>
+      <div>
+        <div class="text-white/40 text-[10px] mb-1">🔑 API Key</div>
+        <input id="dhApiKey" type="password" class="w-full bg-[#14142a] border border-white/10 rounded-xl p-2.5 text-white/70 text-[12px] outline-none focus:border-[#447cff]/40" placeholder="sk-...">
+      </div>
+      <div>
+        <div class="text-white/40 text-[10px] mb-1">🧠 模型名称</div>
+        <input id="dhModel" class="w-full bg-[#14142a] border border-white/10 rounded-xl p-2.5 text-white/70 text-[12px] outline-none focus:border-[#447cff]/40" placeholder="gpt-4o-mini">
+      </div>
+      <div class="flex gap-2">
+        <button id="dhSaveSettings" class="flex-1 py-2.5 rounded-xl text-[12px] font-medium btn-press" style="background:rgba(68,124,255,0.2);color:#447cff;border:1px solid rgba(68,124,255,0.3)" onclick="dhSaveApiConfig()">💾 保存设置</button>
+        <button id="dhTestApi" class="py-2.5 px-4 rounded-xl text-[12px] font-medium btn-press" style="background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.6);border:1px solid rgba(255,255,255,0.1)" onclick="dhTestApiConnection()">🔗 测试连接</button>
+      </div>
+      <div id="dhApiStatus" class="hidden text-center text-[11px]"></div>
+    </div>
+
+    <!-- 播报文案 -->
     <div>
-      <div class="text-white text-[14px] font-medium mb-2" data-i18n="lipsync.upload">📹 上传视频模板</div>
-      <div class="flex gap-3 items-start">
-        <div class="w-24 h-36 rounded-xl bg-[#1a1a30] border border-white/10 flex items-center justify-center text-white/20 text-sm flex-shrink-0 cursor-pointer btn-press relative" onclick="document.getElementById('lipsyncVideoInput').click()">
-          <span id="lipsyncVideoPlaceholder">🎬 <span data-i18n="lipsync.preview">预览</span></span>
-          <video id="lipsyncVideo" class="absolute inset-0 w-full h-full object-cover hidden rounded-xl"></video>
-        </div>
-        <input type="file" id="lipsyncVideoInput" accept="video/*" class="hidden" onchange="handleVideoUpload(event)">
-        <div class="flex-1 flex flex-col justify-between h-36">
-          <div class="text-white/35 text-[11px] leading-relaxed" data-i18n="lipsync.uploadHint">上传一段本人出镜视频作为AI换脸模板，AI将基于此视频生成对口型效果</div>
-          <button class="w-full py-2.5 rounded-xl border border-dashed border-white/20 text-white/60 text-[13px] btn-press flex items-center justify-center gap-1" onclick="document.getElementById('lipsyncVideoInput').click()">＋ <span data-i18n="lipsync.selectVideo">选择视频文件</span></button>
-        </div>
-      </div>
+      <div class="text-white/40 text-[10px] mb-1.5">💬 播报文案</div>
+      <textarea id="dhText" rows="3" class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white/80 text-[13px] outline-none focus:border-[#447cff]/40 resize-none" placeholder="输入要让数字人播报的文字...或使用✨AI生成"></textarea>
     </div>
 
-    <!-- 输入内容 -->
-    <div>
-      <div class="text-white text-[14px] font-medium mb-2" data-i18n="lipsync.inputTitle">🎙️ 输入内容</div>
-
-      <!-- 模式选择 -->
-      <div class="flex gap-4 mb-3">
-        <label class="flex items-center gap-1.5 cursor-pointer">
-          <input type="radio" name="voiceMode" value="tts" checked class="accent-[#447cff]" onchange="toggleVoiceMode('tts')">
-          <span class="text-white/80 text-[13px]" data-i18n="lipsync.tts">文字转语音</span>
-        </label>
-        <label class="flex items-center gap-1.5 cursor-pointer">
-          <input type="radio" name="voiceMode" value="selfrecord" class="accent-[#447cff]" onchange="toggleVoiceMode('selfrecord')">
-          <span class="text-white/80 text-[13px]" data-i18n="lipsync.selfRecord">自己配音</span>
-        </label>
-        <label class="flex items-center gap-1.5 cursor-pointer" id="cloneModeLabel">
-          <input type="radio" name="voiceMode" value="clone" class="accent-[#447cff]" onchange="toggleVoiceMode('clone')">
-          <span class="text-white/80 text-[13px]">🧬 克隆声音</span>
-        </label>
-      </div>
-
-      <!-- TTS文字输入区 -->
-      <div id="ttsInputArea">
-        <textarea id="ttsText" rows="4" class="w-full bg-[#14142a] border border-white/10 rounded-xl p-3 text-white/80 text-[13px] outline-none focus:border-[#447cff]/40 resize-none"></textarea>
-        <!-- 语音选择器 -->
-        <div class="mt-2">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-white/40 text-[10px]">🎤 选择语音 (评分越高越好)</span>
-            <span class="text-[#447cff] text-[10px] cursor-pointer btn-press" onclick="buildVoicePicker()">🔄 刷新</span>
-          </div>
-          <div id="voicePicker" class="max-h-40 overflow-y-auto space-y-1 rounded-xl bg-[#0a0a18] p-1.5">
-            <span class="text-white/25 text-[11px]">⏳ 加载语音列表中...</span>
-          </div>
-        </div>
-        <div class="flex gap-2 mt-2">
-          <button class="flex-1 py-2 rounded-xl glass-sm text-white/70 text-[12px] btn-press flex items-center justify-center gap-1" onclick="previewTTS()" data-i18n="lipsync.previewAudio">🔊 试听</button>
-          <button class="flex-1 py-2 rounded-xl glass-sm text-white/70 text-[12px] btn-press flex items-center justify-center gap-1" onclick="stopTTS()" data-i18n="lipsync.stopAudio">⏹ 停止</button>
-        </div>
-        <div class="flex items-center gap-2 mt-2 text-white/40 text-[11px]">
-          <span data-i18n="lipsync.speed">语速</span>
-          <input type="range" id="ttsRate" min="0.5" max="2" step="0.1" value="1" class="flex-1" oninput="document.getElementById('ttsRateVal').textContent=this.value">
-          <span id="ttsRateVal">1</span>
-        </div>
-      </div>
-
-      <!-- 自己配音录制区 -->
-      <div id="selfRecordArea" class="hidden">
-        <div class="bg-[#14142a] rounded-2xl border border-white/10 p-4">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-white/70 text-[12px]">🎙️ 录制你的配音</span>
-            <span class="text-white/40 text-[10px]" id="selfRecordDuration">0秒</span>
-          </div>
-          <!-- 录音波形动画 -->
-          <div id="selfRecordWave" class="hidden flex items-end justify-center gap-1 h-10 mb-3">
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:8px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:12px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:20px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:28px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:16px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:24px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:32px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:10px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:22px"></div>
-            <div class="wave-bar w-1 bg-[#447cff] rounded-full transition-all" style="height:18px"></div>
-          </div>
-          <div id="selfRecordTimer" class="hidden text-center text-white/50 text-[20px] font-mono mb-3">00:00</div>
-          <audio id="selfRecordAudio" class="hidden w-full mb-3" controls></audio>
-          <div class="flex gap-2">
-            <button id="selfRecordStartBtn" class="flex-1 py-2.5 rounded-xl bg-red-500/20 border border-red-500/30 text-red-400 text-[12px] font-medium btn-press flex items-center justify-center gap-1" onclick="startSelfRecord()">🔴 开始录制</button>
-            <button id="selfRecordStopBtn" class="flex-1 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-[12px] font-medium btn-press flex items-center justify-center gap-1 hidden" onclick="stopSelfRecord()">⏹ 停止录制</button>
-            <button id="selfRecordPlayBtn" class="hidden py-2.5 px-3 rounded-xl glass-sm text-white/70 text-[11px] btn-press" onclick="playSelfRecord()">▶ 试听</button>
-            <button id="selfRecordDeleteBtn" class="hidden py-2.5 px-3 rounded-xl glass-sm text-red-400/60 text-[11px] btn-press" onclick="deleteSelfRecord()">🗑️</button>
-          </div>
-          <!-- 声音克隆按钮 -->
-          <div id="selfRecordCloneBtn" class="hidden mt-3 pt-3 border-t border-white/[0.04]">
-            <button class="w-full py-2.5 rounded-xl text-[12px] font-medium btn-press flex items-center justify-center gap-2" style="background:linear-gradient(135deg,rgba(139,92,246,0.2),rgba(99,102,241,0.2));border:1px solid rgba(139,92,246,0.3);color:#a78bfa" onclick="cloneVoice()">🧬 克隆这段声音</button>
-            <div class="text-white/25 text-[10px] mt-1 text-center">将录音发送到本地克隆服务器，生成专属声音模型</div>
-          </div>
-          <div id="cloneStatus" class="hidden mt-2 text-center text-white/40 text-[11px]"></div>
-        </div>
-      </div>
-
-      <!-- 克隆声音提示区 -->
-      <div id="cloneVoiceArea" class="hidden">
-        <div class="bg-[#14142a] rounded-2xl border border-white/10 p-4 text-center">
-          <span class="text-3xl mb-2 block">🧬</span>
-          <div class="text-white text-[13px] font-medium mb-1">使用克隆声音</div>
-          <div class="text-white/30 text-[11px]">声音克隆已就绪，将使用你录制的声音进行配音</div>
-        </div>
-      </div>
+    <!-- 操作按钮 -->
+    <div class="flex gap-2">
+      <button id="dhSpeakBtn" class="flex-1 py-3.5 rounded-2xl grad-blue text-white text-[15px] font-bold btn-press flex items-center justify-center gap-1.5" style="box-shadow:0 4px 20px rgba(68,124,255,0.3)" onclick="dhSpeak()">🔊 开始播报</button>
+      <button id="dhRecordBtn" class="py-3.5 px-4 rounded-2xl bg-[#1a1a32] border border-red-500/30 text-red-400 text-[13px] font-medium btn-press flex items-center gap-1" onclick="dhToggleRecord()">🔴 录制</button>
     </div>
 
-    <div class="flex justify-center py-1 opacity-40">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+    <!-- 录制结果 -->
+    <div id="dhResult" class="hidden">
+      <div class="text-white/40 text-[10px] mb-1.5">✅ 录制结果</div>
+      <video id="dhResultVideo" class="w-full rounded-xl bg-black" controls></video>
+      <button class="w-full mt-2 py-2.5 rounded-xl bg-[#1a1a32] border border-[#447cff]/30 text-[#447cff] text-[13px] btn-press" onclick="dhDownload()">💾 下载视频</button>
+      <button class="w-full mt-1 py-2 rounded-xl bg-[#1a1a32] border border-white/10 text-white/50 text-[12px] btn-press" onclick="dhClearResult()">🗑 清除结果</button>
     </div>
-
-    <!-- AI生成结果 -->
-    <div>
-      <div class="text-white text-[14px] font-medium mb-2" data-i18n="lipsync.genTitle">🎬 AI 生成对口型视频</div>
-      <div class="w-full aspect-[9/16] max-h-48 rounded-xl bg-[#1a1a30] border border-white/10 flex items-center justify-center text-white/20 text-sm mb-2 relative overflow-hidden">
-        <span id="lipsyncResultPlaceholder">🎬 <span data-i18n="lipsync.sample">等待生成</span></span>
-        <video id="lipsyncResultVideo" class="absolute inset-0 w-full h-full object-cover hidden" controls></video>
-      </div>
-      <!-- 生成进度 -->
-      <div id="lipsyncGenStatus" class="hidden text-center text-white/40 text-[11px] mb-2 py-2"></div>
-      <div id="lipsyncProgress" class="hidden h-1.5 bg-white/10 rounded-full overflow-hidden mb-2">
-        <div class="progress-fill h-full bg-[#447cff] rounded-full transition-all" style="width:0%"></div>
-      </div>
-      <div class="text-white/35 text-[11px] leading-relaxed" data-i18n="lipsync.genHint">生成后匹配台词口型，支持1080P高清导出</div>
-    </div>
-
-    <button class="w-full py-4 rounded-2xl grad-blue text-white text-[16px] font-bold btn-press" style="box-shadow:0 4px 20px rgba(68,124,255,0.3)" onclick="generateLipSync()" data-i18n="lipsync.startBtn">🎬 开始制作</button>
-    <button id="lipsyncDownloadBtn" class="hidden w-full py-3 rounded-xl bg-[#1a1a32] border border-[#447cff]/30 text-[#447cff] text-[13px] font-medium btn-press" data-i18n="lipsync.download">💾 下载视频</button>
     <div class="h-4"></div>
   </div>
 </div>
-
 <!-- ================================================================
+     PAGE 3: 拍摄提词<!-- ================================================================
      PAGE 3: 拍摄提词
      ================================================================ -->
 <div id="page-shoot" class="page has-nav flex-col">
@@ -1651,7 +1607,7 @@
      底部导航栏（仅功能页显示）
      ================================================================ -->
 <div id="bottomNav" class="absolute bottom-0 left-0 right-0 bg-[#0a0a1e]/97 backdrop-blur-md border-t border-white/5 flex items-center justify-around px-1 pt-1.5 pb-3 z-30 hidden">
-  <div id="bn-lipsync" class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35" onclick="goPage('lipsync')"><span class="text-lg">🎭</span><span class="text-[9px] font-medium" data-i18n="nav.lipsync">对口型</span></div>
+  <div id="bn-lipsync" class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35" onclick="goPage('lipsync')"><span class="text-lg">🎭</span><span class="text-[9px] font-medium" data-i18n="nav.lipsync">数字人</span></div>
   <div id="bn-shoot" class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35" onclick="goPage('shoot')"><span class="text-lg">📹</span><span class="text-[9px] font-medium" data-i18n="nav.shoot">拍摄提词</span></div>
   <div id="bn-float" class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35" onclick="goPage('float')"><span class="text-lg">🫧</span><span class="text-[9px] font-medium" data-i18n="nav.float">悬浮提词</span></div>
   <div id="bn-fullscreen" class="flex flex-col items-center gap-0.5 cursor-pointer btn-press text-white/35" onclick="goPage('fullscreen')"><span class="text-lg">📺</span><span class="text-[9px] font-medium" data-i18n="nav.full">全屏提词</span></div>
@@ -1995,8 +1951,9 @@ function checkPagePerm(pageName) {
   // 将page名映射到feature key
   const map = {
     'shoot':'shoot','float':'float','fullscreen':'fullscreen','remote':'remote',
-    'hotlines':'hotlines','extract':'extract','aiwrite':'aiwrite','lipsync':'lipsync'
+    'hotlines':'hotlines','extract':'extract','aiwrite':'aiwrite'
   };
+  // lipsync 不再拦截页面进入，改为在生成时检查
   const key = map[pageName];
   if (!key) return true;  // 无权限限制的页面
   const result = canAccessFeature(key);
@@ -2547,7 +2504,8 @@ function goPage(name) {
   // 权限检查
   if (!checkPagePerm(name)) return;
 
-  if (document.getElementById('page-'+name)?.classList.contains('active')) return;
+  var pageEl = document.getElementById('page-'+name);
+  if (pageEl && pageEl.classList.contains('active')) return;
   if (pageHistory[pageHistory.length-1] !== name) pageHistory.push(name);
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   const target = document.getElementById('page-' + name);
@@ -2579,7 +2537,7 @@ function goPage(name) {
   if (name === 'hotlines') renderHotScripts('all');
   if (name === 'vip') { buildVipCards(); updateVipStatusBar(); }
   if (name === 'aiduration') { buildDurCards(); updateVipStatusBar(); }
-  if (name === 'lipsync') { updateLocalModelUI(); setTimeout(buildVoicePicker, 200); updateVipStatusBar(); }
+  if (name === 'lipsync') { setTimeout(function(){ initDigitalHuman(); buildVoicePicker(); }, 200); updateVipStatusBar(); }
   if (name === 'aiwrite') awInitPage();
   if (name === 'feedback') fbRenderHistory();
   if (name === 'preferences') prefsInit();
@@ -2946,12 +2904,373 @@ function applyFloatSize(size) { const sizes={xs:{h:80},sm:{h:100},md:{h:120},lg:
 function launchApp(app) { const schemes={douyin:'snssdk1128://',kuaishou:'kwai://',cut:'jianying://',other:''};const scheme=schemes[app];if(scheme){const a=document.createElement('a');a.href=scheme;a.style.display='none';document.body.appendChild(a);a.click();document.body.removeChild(a)}closeSheets() }
 function makeDraggable(el) { let sx,sy,sl,st;const header=el.querySelector('#floatWinHeader');if(!header)return;header.onpointerdown=function(e){e.preventDefault();sx=e.clientX;sy=e.clientY;sl=el.offsetLeft;st=el.offsetTop;document.onpointermove=function(e){el.style.left=(sl+e.clientX-sx)+'px';el.style.top=(st+e.clientY-sy)+'px';el.style.right='auto'};document.onpointerup=function(){document.onpointermove=null;document.onpointerup=null}} }
 
-// TTS
-	function previewTTS() { const text = document.getElementById("ttsText")?.value?.trim(); if (!text) { showToast("⚠️ " + (currentLang === "en" ? "Enter text" : "请输入文字")); return; } const voiceMode = document.querySelector("input[name=\"voiceMode\"]:checked")?.value; if (voiceMode === "selfrecord" && selfRecordBlob) { playSelfRecord(); return; } enhancedTTS(text); }
-function stopTTS() { window.speechSynthesis?.cancel() }
-function handleVideoUpload(e) { const file=e.target.files[0];if(!file)return;const video=document.getElementById('lipsyncVideo'),placeholder=document.getElementById('lipsyncVideoPlaceholder');video.src=URL.createObjectURL(file);video.classList.remove('hidden');if(placeholder)placeholder.classList.add('hidden');showToast('✅ Video loaded') }
+// ===================================================================
+// ===================================================================
+// 数字人播报 v2 — 照片/视频生成形象 + AI模型接入 + Edge TTS + Canvas动画
+// ===================================================================
 
-// 遥控
+// --- AI 配置 ---
+var dhAiConfig={provider:"openai",endpoint:"https://api.openai.com/v1",apiKey:"",model:"gpt-4o-mini",ttsProvider:"system",ttsVoice:"zh-CN-XiaoxiaoNeural",scriptLen:"short"};
+function dhLoadAiConfig(){try{var s=localStorage.getItem("dh_ai_config");if(s){var c=JSON.parse(s);if(c.provider)dhAiConfig.provider=c.provider;if(c.endpoint)dhAiConfig.endpoint=c.endpoint;if(c.apiKey)dhAiConfig.apiKey=c.apiKey;if(c.model)dhAiConfig.model=c.model;if(c.ttsProvider)dhAiConfig.ttsProvider=c.ttsProvider;if(c.ttsVoice)dhAiConfig.ttsVoice=c.ttsVoice;if(c.scriptLen)dhAiConfig.scriptLen=c.scriptLen;}}catch(e){}dhApplyAiConfigUI();}
+function dhSaveApiConfig(){dhAiConfig.provider=dhGetActiveProvider();dhAiConfig.endpoint=document.getElementById("dhApiEndpoint").value.trim()||dhAiConfig.endpoint;dhAiConfig.apiKey=document.getElementById("dhApiKey").value.trim();dhAiConfig.model=document.getElementById("dhModel").value.trim()||dhAiConfig.model;dhAiConfig.ttsProvider=dhGetActiveTts();dhAiConfig.scriptLen=dhGetActiveLen();localStorage.setItem("dh_ai_config",JSON.stringify(dhAiConfig));showToast("💾 设置已保存");dhApplyAiConfigUI();}
+function dhGetActiveProvider(){var bs=document.querySelectorAll("#dhAiProvider .dh-provider-btn");for(var i=0;i<bs.length;i++){if(bs[i].classList.contains("active"))return bs[i].getAttribute("data-provider");}return dhAiConfig.provider;}
+function dhGetActiveTts(){var bs=document.querySelectorAll("#dhTtsProvider .dh-tts-btn");for(var i=0;i<bs.length;i++){if(bs[i].classList.contains("active"))return bs[i].getAttribute("data-tts");}return dhAiConfig.ttsProvider;}
+function dhGetActiveLen(){var bs=document.querySelectorAll("#dhLenRow .dh-len-btn");for(var i=0;i<bs.length;i++){if(bs[i].classList.contains("active"))return bs[i].getAttribute("data-len");}return dhAiConfig.scriptLen;}
+function dhApplyAiConfigUI(){var ep=document.getElementById("dhApiEndpoint");if(ep)ep.value=dhAiConfig.endpoint;var ak=document.getElementById("dhApiKey");if(ak)ak.value=dhAiConfig.apiKey;var md=document.getElementById("dhModel");if(md)md.value=dhAiConfig.model;}
+function dhSetProvider(provider,el){var bs=document.querySelectorAll("#dhAiProvider .dh-provider-btn");for(var i=0;i<bs.length;i++){bs[i].classList.remove("active");bs[i].style.background="";bs[i].style.borderColor="rgba(255,255,255,0.1)";bs[i].style.color="rgba(255,255,255,0.5)";}el.classList.add("active");el.style.background="rgba(68,124,255,0.2)";el.style.borderColor="rgba(68,124,255,0.4)";el.style.color="#fff";dhAiConfig.provider=provider;var ce=document.getElementById("dhCustomEndpoint");if(ce)ce.classList.toggle("hidden",provider!=="custom");}
+function dhSetTts(tts,el){var bs=document.querySelectorAll("#dhTtsProvider .dh-tts-btn");for(var i=0;i<bs.length;i++){bs[i].classList.remove("active");bs[i].style.background="";bs[i].style.borderColor="rgba(255,255,255,0.1)";bs[i].style.color="rgba(255,255,255,0.5)";}el.classList.add("active");el.style.background="rgba(68,124,255,0.2)";el.style.borderColor="rgba(68,124,255,0.4)";el.style.color="#fff";dhAiConfig.ttsProvider=tts;var ev=document.getElementById("dhEdgeVoices");if(ev)ev.classList.toggle("hidden",tts!=="edge");var sv=document.getElementById("dhSystemVoices");if(sv)sv.style.display=tts==="system"?"":"none";}
+function dhSelectEdgeVoice(voice,el){dhAiConfig.ttsVoice=voice;var bs=document.querySelectorAll("#dhEdgeVoices .dh-edge-voice");for(var i=0;i<bs.length;i++){bs[i].classList.remove("active");bs[i].style.background="";bs[i].style.color="rgba(255,255,255,0.6)";}el.classList.add("active");el.style.background="rgba(68,124,255,0.2)";el.style.color="#fff";}
+function dhSetLen(len,el){dhAiConfig.scriptLen=len;var bs=document.querySelectorAll("#dhLenRow .dh-len-btn");for(var i=0;i<bs.length;i++){bs[i].classList.remove("active");bs[i].style.background="";bs[i].style.borderColor="rgba(255,255,255,0.1)";bs[i].style.color="rgba(255,255,255,0.5)";}el.classList.add("active");el.style.background="rgba(68,124,255,0.15)";el.style.borderColor="rgba(68,124,255,0.4)";el.style.color="#fff";}
+function dhSwitchTab(tab,el){var contents=document.querySelectorAll(".dh-tab-content");for(var i=0;i<contents.length;i++)contents[i].style.display="none";var tabs=document.querySelectorAll("#dhTabs .dh-tab");for(var j=0;j<tabs.length;j++){tabs[j].classList.remove("active");tabs[j].style.background="";tabs[j].style.color="rgba(255,255,255,0.4)";}el.classList.add("active");el.style.background="rgba(68,124,255,0.2)";el.style.color="#fff";var panel=document.getElementById(tab);if(panel)panel.style.display="";}
+function dhToggleSettings(){var panel=document.getElementById("tab-settings");if(!panel)return;var isHidden=panel.style.display==="none";if(isHidden){var btns=document.querySelectorAll("#dhTabs .dh-tab");for(var i=0;i<btns.length;i++){if(btns[i].getAttribute("data-tab")==="tab-settings"){dhSwitchTab("tab-settings",btns[i]);return;}}}else{dhSwitchTab("tab-style",document.querySelector('#dhTabs .dh-tab[data-tab="tab-style"]'));}}
+
+// --- AI 文案生成 ---
+function dhAiGenerate(){
+  var topic=document.getElementById("dhTopic").value.trim();
+  if(!topic){showToast("⚠️ 请输入播报主题");return;}
+  if(!dhAiConfig.apiKey){showToast("⚠️ 请先在「设置」中配置API Key");dhSwitchTab("tab-settings",document.querySelector('#dhTabs .dh-tab[data-tab="tab-settings"]'));return;}
+  var status=document.getElementById("dhAiStatus");
+  var result=document.getElementById("dhAiResult");
+  var btn=document.getElementById("dhAiGenBtn");
+  if(status)status.classList.remove("hidden");
+  if(result)result.classList.add("hidden");
+  if(btn){btn.disabled=true;btn.style.opacity="0.6";}
+  var lenMap={short:"约100字",medium:"约200字",long:"约400字"};
+  var lenLabel=lenMap[dhAiConfig.scriptLen]||"约200字";
+  var prompt="你是一个专业的短视频文案写手。请根据以下主题，生成一段适合数字人口播的文案。要求：字数"+lenLabel+"，语言自然流畅，适合朗读，有吸引力，直接输出文案内容，不要加任何说明。\n\n主题："+topic;
+  var endpoint=dhAiConfig.endpoint.replace(/\/$/,"");
+  fetch(endpoint+"/chat/completions",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+dhAiConfig.apiKey},
+    body:JSON.stringify({model:dhAiConfig.model,messages:[{role:"system",content:"你是一个专业的中文短视频文案写手，生成自然流畅的口播文案。"},{role:"user",content:prompt}],temperature:0.8,max_tokens:dhAiConfig.scriptLen==="long"?1024:dhAiConfig.scriptLen==="medium"?512:256})
+  }).then(function(res){
+    if(!res.ok){return res.json().then(function(e){throw new Error(e.error?e.error.message:"HTTP "+res.status)})}
+    return res.json();
+  }).then(function(data){
+    if(status)status.classList.add("hidden");
+    if(btn){btn.disabled=false;btn.style.opacity="1";}
+    var text="";
+    if(data.choices&&data.choices[0]&&data.choices[0].message)text=data.choices[0].message.content;
+    if(!text){showToast("⚠️ AI返回内容为空");return;}
+    var rt=document.getElementById("dhAiResultText");
+    if(rt)rt.textContent=text;
+    if(result)result.classList.remove("hidden");
+    showToast("✅ AI文案生成完成");
+  }).catch(function(err){
+    if(status)status.classList.add("hidden");
+    if(btn){btn.disabled=false;btn.style.opacity="1";}
+    showToast("❌ AI请求失败: "+err.message);
+    console.error("AI generate error:",err);
+  });
+}
+function dhUseAiResult(){var rt=document.getElementById("dhAiResultText");var ta=document.getElementById("dhText");if(rt&&ta){ta.value=rt.textContent;showToast("📋 文案已填入");}}
+function dhTestApiConnection(){
+  dhSaveApiConfig();
+  var status=document.getElementById("dhApiStatus");
+  if(!dhAiConfig.apiKey){if(status){status.classList.remove("hidden");status.textContent="⚠️ 请先填写API Key";status.style.color="#ef4444";}return;}
+  if(status){status.classList.remove("hidden");status.textContent="⏳ 测试连接中...";status.style.color="#f59e0b";}
+  var endpoint=dhAiConfig.endpoint.replace(/\/$/,"");
+  fetch(endpoint+"/chat/completions",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+dhAiConfig.apiKey},
+    body:JSON.stringify({model:dhAiConfig.model,messages:[{role:"user",content:"Hi"}],max_tokens:5})
+  }).then(function(res){
+    if(res.ok||res.status===400){if(status){status.textContent="✅ 连接成功！API密钥有效";status.style.color="#22c55e";}showToast("✅ API连接成功");}
+    else{return res.json().then(function(e){throw new Error(e.error?e.error.message:"HTTP "+res.status)})}
+  }).catch(function(err){
+    if(status){status.textContent="❌ 连接失败: "+err.message;status.style.color="#ef4444";}
+    showToast("❌ 连接失败");
+  });
+}
+
+// --- Canvas 动画引擎 ---
+var dhConfig={skin:"#f0d0b0",skinShadow:"#d4a882",hair:"#2c1810",hairHighlight:"#4a3020",hairStyle:"short",eyeColor:"#3a2a1a",lipColor:"#c47060",shirt:"#f5f5f5",suit:"#1a1a2e",tie:"#447cff",glasses:false,gender:"male",usePhoto:false,bgGrad1:"#0f0c29",bgGrad2:"#1a1040",bgGrad3:"#0f0c29"};
+var dhState={speaking:false,speechStart:0,mouthOpen:0,targetMouth:0,recording:false,blinkTimer:0,isBlinking:false,blinkProgress:0,idleTime:0,headTilt:0};
+var dhPhotoImg=null,dhCurrentStyle="business",dhAnimId=null,dhCanvas=null,dhCtx=null,dhMediaRecorder=null,dhRecordedChunks=[],dhRecordedBlob=null,dhCanvasW=300,dhCanvasH=533,dhCanvasDpr=1,dhEdgeAudio=null,dhEdgeAudioCtx=null;
+var DH_STYLES={business:{skin:"#f0d0b0",skinShadow:"#d4a882",hair:"#2c1810",hairHighlight:"#4a3020",hairStyle:"short",eyeColor:"#3a2a1a",lipColor:"#c47060",shirt:"#f5f5f5",suit:"#1a1a2e",tie:"#447cff",glasses:false,gender:"male",bgGrad1:"#0f0c29",bgGrad2:"#1a1040",bgGrad3:"#0f0c29",usePhoto:false},casual:{skin:"#f5d5bb",skinShadow:"#deb8a0",hair:"#3a2010",hairHighlight:"#5a3a20",hairStyle:"medium",eyeColor:"#4a3520",lipColor:"#d4786e",shirt:"#e74c3c",suit:"",tie:"",glasses:false,gender:"female",bgGrad1:"#1a0a2e",bgGrad2:"#2d1045",bgGrad3:"#1a0a2e",usePhoto:false},cute:{skin:"#ffe4cc",skinShadow:"#f0c8a8",hair:"#6b3a2a",hairHighlight:"#8b5a3a",hairStyle:"long",eyeColor:"#5b3a2a",lipColor:"#e8887a",shirt:"#ff6b9d",suit:"",tie:"",glasses:false,gender:"female",bgGrad1:"#2d0a2e",bgGrad2:"#4a1548",bgGrad3:"#2d0a2e",usePhoto:false},tech:{skin:"#e8c8a8",skinShadow:"#c8a080",hair:"#1a1a3e",hairHighlight:"#3a3a6e",hairStyle:"spiky",eyeColor:"#00d4ff",lipColor:"#c08070",shirt:"#0a0a1a",suit:"#111133",tie:"",glasses:true,gender:"male",bgGrad1:"#001a33",bgGrad2:"#003366",bgGrad3:"#001a33",usePhoto:false}};
+
+function initDigitalHuman(){dhCanvas=document.getElementById("dhCanvas");if(!dhCanvas)return;dhCtx=dhCanvas.getContext("2d");dhResizeCanvas();dhApplyStyle();if(!dhAnimId)dhStartAnim();dhLoadAiConfig();}
+function dhResizeCanvas(){if(!dhCanvas)return;var wrap=document.getElementById("dhCanvasWrap");if(!wrap)return;var w=wrap.clientWidth,h=wrap.clientHeight;if(w<10)w=300;if(h<10)h=Math.round(w*16/9);var dpr=window.devicePixelRatio||1;dhCanvas.width=w*dpr;dhCanvas.height=h*dpr;dhCanvasW=w;dhCanvasH=h;dhCanvasDpr=dpr;}
+function dhStartAnim(){function loop(ts){dhAnimId=requestAnimationFrame(loop);dhDrawFrame(ts);}dhAnimId=requestAnimationFrame(loop);dhState.idleTime=performance.now();}
+function dhStopAnim(){if(dhAnimId){cancelAnimationFrame(dhAnimId);dhAnimId=null;}}
+
+function dhGetMouthOpen(t){var m=0;m+=Math.sin(t*5.73)*0.28;m+=Math.sin(t*9.31)*0.22;m+=Math.sin(t*13.17)*0.18;m+=Math.sin(t*3.47)*0.15;m+=Math.sin(t*17.53)*0.10;m+=Math.sin(t*21.79)*0.07;m=m*0.65+0.5;var pw=Math.sin(t*2.37);if(pw<-0.25)m*=0.25;var em=Math.sin(t*1.83);if(em>0.7)m=Math.min(1,m*1.4);return Math.max(0.02,Math.min(0.92,m));}
+function dhRoundRect(ctx,x,y,w,h,r){ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);}
+
+function dhDrawFrame(ts){
+  var ctx=dhCtx,w=dhCanvasW,h=dhCanvasH,dpr=dhCanvasDpr;if(!ctx||w<10)return;
+  ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+  var cx=w*0.5,cy=h*0.34,r=w*0.34,now=ts||performance.now();
+  var dt=(now-dhState.idleTime)/1000;if(dt>0.1)dt=0.1;dhState.idleTime=now;
+  if(dhState.speaking)dhState.targetMouth=dhGetMouthOpen((now-dhState.speechStart)/1000);else dhState.targetMouth=0;
+  dhState.mouthOpen+=(dhState.targetMouth-dhState.mouthOpen)*Math.min(dt*15,1);
+  dhState.blinkTimer+=dt;
+  if(!dhState.isBlinking&&dhState.blinkTimer>(2.5+(dhState.speaking?1.5:4))){dhState.isBlinking=true;dhState.blinkProgress=0;dhState.blinkTimer=0;}
+  if(dhState.isBlinking){dhState.blinkProgress+=dt*7;if(dhState.blinkProgress>=1){dhState.blinkProgress=1;dhState.isBlinking=false;dhState.blinkTimer=0;}}
+  dhState.headTilt+=(Math.sin(now*0.0007)*0.5-dhState.headTilt)*0.02;
+  dhDrawBg(ctx,w,h);
+  if(dhPhotoImg){dhDrawPortrait(ctx,w,h);}
+  else{dhDrawBody(ctx,cx,cy,r);dhDrawFace(ctx,cx,cy,r);dhDrawHair(ctx,cx,cy,r);dhDrawEyes(ctx,cx,cy,r);dhDrawNose(ctx,cx,cy,r);dhDrawMouth(ctx,cx,cy,r);if(dhConfig.glasses)dhDrawGlass(ctx,cx,cy,r);}
+  if(dhState.speaking){if(dhPhotoImg){dhDrawBars(ctx,w,w/2,h*0.93,w*0.2);}else{dhDrawBars(ctx,w,cx,cy+r+35,r);}}
+  ctx.restore();
+  if(dhState.recording){var dot=document.getElementById("dhRecDot");if(dot)dot.style.opacity=(Math.floor(now/500)%2===0)?"1":"0.3";}
+}
+
+function dhDrawBg(ctx,w,h){var g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,dhConfig.bgGrad1);g.addColorStop(0.5,dhConfig.bgGrad2);g.addColorStop(1,dhConfig.bgGrad3);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);var gl=ctx.createRadialGradient(w/2,h*0.34,w*0.06,w/2,h*0.34,w*0.55);gl.addColorStop(0,"rgba(68,124,255,0.07)");gl.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=gl;ctx.fillRect(0,0,w,h);}
+function dhDrawBody(ctx,cx,cy,r){var sy=cy+r*1.05,sw=r*1.7,bh=r*3;if(dhConfig.suit){ctx.fillStyle=dhConfig.suit;ctx.beginPath();ctx.moveTo(cx-sw,sy);ctx.quadraticCurveTo(cx-r*0.7,sy-r*0.08,cx-r*0.22,sy+r*0.25);ctx.lineTo(cx+r*0.22,sy+r*0.25);ctx.quadraticCurveTo(cx+r*0.7,sy-r*0.08,cx+sw,sy);ctx.lineTo(cx+sw*0.85,sy+bh);ctx.lineTo(cx-sw*0.85,sy+bh);ctx.closePath();ctx.fill();}ctx.fillStyle=dhConfig.shirt;ctx.beginPath();var sx1=dhConfig.suit?sw*0.75:sw*0.8,sx2=dhConfig.suit?sw*0.65:sw*0.7;ctx.moveTo(cx-sx1,sy);ctx.quadraticCurveTo(cx-r*0.5,sy-r*0.03,cx-r*0.15,sy+r*0.18);ctx.lineTo(cx+r*0.15,sy+r*0.18);ctx.quadraticCurveTo(cx+r*0.5,sy-r*0.03,cx+sx1,sy);ctx.lineTo(cx+sx2,sy+bh);ctx.lineTo(cx-sx2,sy+bh);ctx.closePath();ctx.fill();ctx.strokeStyle="rgba(0,0,0,0.18)";ctx.lineWidth=r*0.018;ctx.beginPath();ctx.moveTo(cx-r*0.16,sy-r*0.03);ctx.lineTo(cx,sy+r*0.22);ctx.lineTo(cx+r*0.16,sy-r*0.03);ctx.stroke();if(dhConfig.tie){ctx.fillStyle=dhConfig.tie;ctx.beginPath();ctx.moveTo(cx-r*0.05,sy+r*0.03);ctx.lineTo(cx+r*0.05,sy+r*0.03);ctx.lineTo(cx+r*0.018,sy+r*0.75);ctx.lineTo(cx,sy+r*0.82);ctx.lineTo(cx-r*0.018,sy+r*0.75);ctx.closePath();ctx.fill();}}
+function dhDrawFace(ctx,cx,cy,r){var tx=dhState.headTilt*2,fx=cx+tx,rx=r*0.78,ry=r*1.02;ctx.fillStyle=dhConfig.skinShadow;ctx.beginPath();ctx.moveTo(fx-rx*0.85,cy-ry*0.7);ctx.bezierCurveTo(fx-rx*1.05,cy-ry*0.3,fx-rx*1.0,cy+ry*0.4,fx-rx*0.35,cy+ry*1.05);ctx.quadraticCurveTo(fx,cy+ry*1.15,fx+rx*0.35,cy+ry*1.05);ctx.bezierCurveTo(fx+rx*1.0,cy+ry*0.4,fx+rx*1.05,cy-ry*0.3,fx+rx*0.85,cy-ry*0.7);ctx.quadraticCurveTo(fx,cy-ry*0.85,fx-rx*0.85,cy-ry*0.7);ctx.fill();var sg=ctx.createRadialGradient(fx-r*0.1,cy-r*0.35,r*0.04,fx,cy,r*1.05);sg.addColorStop(0,dhConfig.skin);sg.addColorStop(0.65,dhConfig.skin);sg.addColorStop(1,dhConfig.skinShadow);ctx.fillStyle=sg;ctx.beginPath();ctx.moveTo(fx-rx*0.8,cy-ry*0.65);ctx.bezierCurveTo(fx-rx*1.0,cy-ry*0.28,fx-rx*0.95,cy+ry*0.38,fx-rx*0.33,cy+ry*0.98);ctx.quadraticCurveTo(fx,cy+ry*1.08,fx+rx*0.33,cy+ry*0.98);ctx.bezierCurveTo(fx+rx*0.95,cy+ry*0.38,fx+rx*1.0,cy-ry*0.28,fx+rx*0.8,cy-ry*0.65);ctx.quadraticCurveTo(fx,cy-ry*0.78,fx-rx*0.8,cy-ry*0.65);ctx.fill();var bp=[fx-r*0.4,fx+r*0.4];for(var i=0;i<bp.length;i++){var b=ctx.createRadialGradient(bp[i],cy+r*0.15,r*0.01,bp[i],cy+r*0.15,r*0.28);b.addColorStop(0,"rgba(255,140,140,0.10)");b.addColorStop(1,"rgba(255,140,140,0)");ctx.fillStyle=b;ctx.beginPath();ctx.arc(bp[i],cy+r*0.15,r*0.28,0,Math.PI*2);ctx.fill();}}
+function dhDrawHair(ctx,cx,cy,r){var tx=dhState.headTilt*2,fx=cx+tx;ctx.fillStyle=dhConfig.hair;var hs=dhConfig.hairStyle;
+if(hs==="short"){ctx.beginPath();ctx.moveTo(fx-r*0.88,cy-r*0.25);ctx.bezierCurveTo(fx-r*0.88,cy-r*1.05,fx+r*0.88,cy-r*1.05,fx+r*0.88,cy-r*0.25);ctx.quadraticCurveTo(fx+r*0.72,cy-r*0.42,fx+r*0.35,cy-r*0.52);ctx.lineTo(fx-r*0.35,cy-r*0.52);ctx.quadraticCurveTo(fx-r*0.72,cy-r*0.42,fx-r*0.88,cy-r*0.25);ctx.fill();var g1=ctx.createLinearGradient(fx,cy-r*1.05,fx,cy-r*0.1);g1.addColorStop(0,dhConfig.hairHighlight);g1.addColorStop(0.5,dhConfig.hair);g1.addColorStop(1,dhConfig.hair);ctx.fillStyle=g1;ctx.fill();}
+else if(hs==="medium"){ctx.beginPath();ctx.moveTo(fx-r*0.92,cy-r*0.18);ctx.bezierCurveTo(fx-r*0.92,cy-r*1.12,fx+r*0.92,cy-r*1.12,fx+r*0.92,cy-r*0.18);ctx.quadraticCurveTo(fx+r*0.88,cy-r*0.32,fx+r*0.78,cy+r*0.08);ctx.lineTo(fx+r*0.62,cy+r*0.03);ctx.lineTo(fx+r*0.38,cy-r*0.48);ctx.lineTo(fx-r*0.38,cy-r*0.48);ctx.lineTo(fx-r*0.62,cy+r*0.03);ctx.lineTo(fx-r*0.78,cy+r*0.08);ctx.quadraticCurveTo(fx-r*0.88,cy-r*0.32,fx-r*0.92,cy-r*0.18);ctx.fill();var g2=ctx.createLinearGradient(fx,cy-r*1.12,fx,cy+r*0.1);g2.addColorStop(0,dhConfig.hairHighlight);g2.addColorStop(0.3,dhConfig.hair);g2.addColorStop(1,dhConfig.hair);ctx.fillStyle=g2;ctx.fill();}
+else if(hs==="long"){ctx.beginPath();ctx.moveTo(fx-r*0.92,cy-r*0.22);ctx.bezierCurveTo(fx-r*0.92,cy-r*1.08,fx+r*0.92,cy-r*1.08,fx+r*0.92,cy-r*0.22);ctx.quadraticCurveTo(fx+r*0.92,cy+r*0.3,fx+r*0.82,cy+r*1.8);ctx.quadraticCurveTo(fx+r*0.6,cy+r*2.1,fx+r*0.3,cy+r*1.85);ctx.quadraticCurveTo(fx,cy+r*1.75,fx-r*0.3,cy+r*1.85);ctx.quadraticCurveTo(fx-r*0.6,cy+r*2.1,fx-r*0.82,cy+r*1.8);ctx.quadraticCurveTo(fx-r*0.92,cy+r*0.3,fx-r*0.92,cy-r*0.22);ctx.fill();var g3=ctx.createLinearGradient(fx,cy-r*1.08,fx,cy+r*2.1);g3.addColorStop(0,dhConfig.hairHighlight);g3.addColorStop(0.12,dhConfig.hair);g3.addColorStop(1,dhConfig.hair);ctx.fillStyle=g3;ctx.fill();}
+else if(hs==="spiky"){ctx.beginPath();var sc=8;for(var j=0;j<sc;j++){var ang=Math.PI*1.2+(j/(sc-1))*Math.PI*0.6,sLen=r*(0.5+(j%2)*0.35+((j===3||j===4)?0.5:0)),ssx=fx+Math.cos(ang)*r*0.72,ssy=cy-Math.sin(ang)*r*0.5,eex=fx+Math.cos(ang)*sLen,eey=cy-Math.sin(ang)*sLen;if(j===0)ctx.moveTo(ssx,ssy);ctx.lineTo(eex,eey);var na=Math.PI*1.2+((j+1)/(sc-1))*Math.PI*0.6;ctx.lineTo(fx+Math.cos(na)*r*0.72,cy-Math.sin(na)*r*0.5);}ctx.closePath();ctx.fill();var g4=ctx.createLinearGradient(fx,cy-r*1.25,fx,cy);g4.addColorStop(0,dhConfig.hairHighlight);g4.addColorStop(1,dhConfig.hair);ctx.fillStyle=g4;ctx.fill();}
+ctx.fillStyle=dhConfig.skin;ctx.beginPath();ctx.ellipse(fx-r*0.78,cy-r*0.02,r*0.11,r*0.2,-0.1,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(fx+r*0.78,cy-r*0.02,r*0.11,r*0.2,0.1,0,Math.PI*2);ctx.fill();}
+function dhDrawEyes(ctx,cx,cy,r){var tx=dhState.headTilt*2,fx=cx+tx,eyeY=cy-r*0.1,es=r*0.38,ew=r*0.27,eh=r*0.14,bs=1;if(dhState.isBlinking){var bp=dhState.blinkProgress;bs=bp<0.5?(1-bp*2):((bp-0.5)*2);bs=Math.max(0.05,bs);}var pos=[fx-es,fx+es];for(var i=0;i<pos.length;i++){var ex=pos[i],ey=eyeY;ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(ex,ey,ew,eh*bs,0,0,Math.PI*2);ctx.fill();if(bs>0.25){var ir=eh*0.95,irg=ctx.createRadialGradient(ex-ir*0.1,ey-ir*0.15,ir*0.1,ex,ey,ir);irg.addColorStop(0,dhConfig.eyeColor);irg.addColorStop(0.7,dhConfig.eyeColor);irg.addColorStop(1,"rgba(0,0,0,0.55)");ctx.fillStyle=irg;ctx.beginPath();ctx.arc(ex,ey,ir*Math.min(1,bs*2),0,Math.PI*2);ctx.fill();ctx.fillStyle="#111";ctx.beginPath();ctx.arc(ex,ey,ir*0.5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ex+ir*0.25,ey-ir*0.3,ir*0.22,0,Math.PI*2);ctx.fill();}ctx.strokeStyle="rgba(0,0,0,0.28)";ctx.lineWidth=r*0.02;ctx.beginPath();ctx.ellipse(ex,ey,ew*0.88,eh*0.75,0,Math.PI*1.1,Math.PI*1.9);ctx.stroke();if(dhConfig.gender==="female"&&bs>0.4){ctx.strokeStyle="rgba(0,0,0,0.3)";ctx.lineWidth=0.7;for(var l=-3;l<=3;l++){ctx.beginPath();var lx=ex+l*ew*0.22,ly=ey-eh*0.55;ctx.moveTo(lx,ly);ctx.quadraticCurveTo(lx+l*0.3,ly-eh*0.3,lx+l*0.5,ly-eh*0.6);ctx.stroke();}}}var by=eyeY-r*0.24;ctx.strokeStyle=dhConfig.hair;ctx.lineWidth=dhConfig.gender==="male"?r*0.05:r*0.032;ctx.lineCap="round";var brs=[fx-es,fx+es];for(var j=0;j<brs.length;j++){var bx=brs[j];ctx.beginPath();ctx.moveTo(bx-ew*0.7,by+eh*0.3);ctx.quadraticCurveTo(bx,by-eh*0.5,bx+ew*0.7,by+eh*0.2);ctx.stroke();}}
+function dhDrawNose(ctx,cx,cy,r){var tx=dhState.headTilt*2,fx=cx+tx,ny=cy+r*0.22;ctx.fillStyle="rgba(0,0,0,0.06)";ctx.beginPath();ctx.moveTo(fx-r*0.06,ny-r*0.16);ctx.quadraticCurveTo(fx+r*0.1,ny+r*0.06,fx+r*0.03,ny+r*0.12);ctx.quadraticCurveTo(fx,ny+r*0.15,fx-r*0.03,ny+r*0.12);ctx.quadraticCurveTo(fx-r*0.1,ny+r*0.06,fx+r*0.06,ny-r*0.16);ctx.fill();ctx.fillStyle="rgba(255,255,255,0.07)";ctx.beginPath();ctx.arc(fx,ny+r*0.07,r*0.05,0,Math.PI*2);ctx.fill();}
+function dhDrawMouth(ctx,cx,cy,r){var tx=dhState.headTilt*2,fx=cx+tx,my=cy+r*0.6,mw=r*0.42,o=dhState.mouthOpen;if(o<0.04){ctx.strokeStyle=dhConfig.lipColor;ctx.lineWidth=r*0.035;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(fx-mw,my);ctx.quadraticCurveTo(fx,my+r*0.04,fx+mw,my);ctx.stroke();}else{var oh=o*r*0.28,uy=my-oh*0.45,ly=my+oh*0.55;ctx.fillStyle="#2a0c0c";ctx.beginPath();ctx.ellipse(fx,my+oh*0.05,mw*0.75,oh*0.75,0,0,Math.PI*2);ctx.fill();if(o>0.25){ctx.fillStyle="#f5efe5";ctx.beginPath();ctx.ellipse(fx,my-oh*0.22,mw*0.45,oh*0.35,0,0,Math.PI*2);ctx.fill();}ctx.strokeStyle=dhConfig.lipColor;ctx.lineWidth=r*0.038;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(fx-mw,my);ctx.quadraticCurveTo(fx-mw*0.3,uy-r*0.04,fx,uy);ctx.quadraticCurveTo(fx+mw*0.3,uy-r*0.04,fx+mw,my);ctx.stroke();ctx.beginPath();ctx.moveTo(fx-mw,my);ctx.quadraticCurveTo(fx-mw*0.3,ly+r*0.04,fx,ly);ctx.quadraticCurveTo(fx+mw*0.3,ly+r*0.04,fx+mw,my);ctx.stroke();}}
+function dhDrawGlass(ctx,cx,cy,r){var fx=cx+dhState.headTilt*2,ey=cy-r*0.1,es=r*0.38;ctx.strokeStyle="rgba(30,32,50,0.7)";ctx.lineWidth=r*0.025;ctx.fillStyle="rgba(255,255,255,0.04)";var gp=[fx-es,fx+es];for(var i=0;i<gp.length;i++){ctx.beginPath();ctx.arc(gp[i],ey,r*0.22,0,Math.PI*2);ctx.fill();ctx.stroke();}ctx.beginPath();ctx.moveTo(fx-es+r*0.22,ey-r*0.05);ctx.quadraticCurveTo(fx,ey-r*0.35,fx+es-r*0.22,ey-r*0.05);ctx.stroke();ctx.strokeStyle="rgba(30,32,50,0.5)";ctx.lineWidth=r*0.018;ctx.beginPath();ctx.moveTo(fx-es-r*0.22,ey);ctx.lineTo(fx-es-r*0.55,ey-r*0.18);ctx.stroke();ctx.beginPath();ctx.moveTo(fx+es+r*0.22,ey);ctx.lineTo(fx+es+r*0.55,ey-r*0.18);ctx.stroke();}
+function dhDrawBars(ctx,w,cx,y,r){var bc=7,bw=r*0.07,gap=r*0.04,tw=bc*bw+(bc-1)*gap,sx=cx-tw/2,t=performance.now()/1000;for(var i=0;i<bc;i++){var ph=i*1.25,bh=r*0.12*(0.25+0.75*Math.abs(Math.sin(t*8+ph))),bx=sx+i*(bw+gap),by2=y-bh/2;ctx.fillStyle="rgba(68,124,255,"+(0.35+0.35*Math.abs(Math.sin(t*8+ph)))+")";ctx.beginPath();dhRoundRect(ctx,bx,by2,bw,bh,bw/2);ctx.fill();}}
+
+// --- 真人肖像模式：全屏照片+逼真口型+眨眼动画 ---
+function dhDrawPortrait(ctx,w,h){
+  if(!dhPhotoImg)return;
+  // 照片占画布 72%，保持原始比例
+  var ph=h*0.72,pw,ratio=dhPhotoImg.width/dhPhotoImg.height;
+  if(ratio>0.55){pw=ph*ratio;}else{pw=ph*0.55;}
+  var px=(w-pw)/2,py=(h-ph)/2-h*0.01;
+  // 轻微浮动（呼吸感）
+  var now=performance.now();
+  var floatX=Math.sin(now*0.0011)*1.8;
+  var floatY=Math.cos(now*0.0015)*3;
+  px+=floatX;py+=floatY;
+  // 柔边椭圆裁剪区域
+  var clipCx=w/2,clipCy=h*0.395,clipRx=pw*0.5,clipRy=ph*0.5;
+  ctx.save();
+  ctx.beginPath();ctx.ellipse(clipCx,clipCy,clipRx,clipRy,0,0,Math.PI*2);ctx.clip();
+  ctx.drawImage(dhPhotoImg,px,py,pw,ph);
+  // 轻微暖光融合
+  ctx.fillStyle="rgba(255,210,170,0.025)";ctx.fillRect(px,py,pw,ph);
+  ctx.restore();
+  // 脸部特征位置估算
+  var faceTop=py+ph*0.02,faceH=ph*0.73;
+  var mouthY=faceTop+faceH*0.62;
+  var mouthW=pw*0.17;
+  // 采样肤色（在暗角之前，用于眨眼盖）
+  var skinColor="rgb(210,160,135)";
+  try{
+    var sx=Math.round(clipCx),sy=Math.round(faceTop+faceH*0.4);
+    if(sx>0&&sy>0&&sx<w&&sy<h){
+      var pd=ctx.getImageData(sx,sy,1,1).data;
+      skinColor="rgb("+pd[0]+","+pd[1]+","+pd[2]+")";
+    }
+  }catch(e){}
+  // 柔边暗角（vignette）——让照片边缘自然融入背景
+  var vg=ctx.createRadialGradient(clipCx,clipCy,clipRx*0.45,clipCx,clipCy,clipRx*1.18);
+  vg.addColorStop(0,"rgba(15,12,41,0)");
+  vg.addColorStop(0.6,"rgba(15,12,41,0)");
+  vg.addColorStop(0.85,"rgba(15,12,41,0.5)");
+  vg.addColorStop(1,"rgba(15,12,41,0.9)");
+  ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
+  // 绘制逼真口型
+  if(dhState.mouthOpen>0.02)dhDrawPortraitMouth(ctx,clipCx,mouthY,mouthW,dhState.mouthOpen);
+  // 眨眼叠加（使用采样的肤色）
+  if(dhState.isBlinking&&dhState.blinkProgress>0.3&&dhState.blinkProgress<0.7){
+    var eyeY=faceTop+faceH*0.3,eyeSpread=pw*0.14;
+    ctx.fillStyle=skinColor;ctx.strokeStyle="rgba(0,0,0,0.08)";ctx.lineWidth=1.2;
+    for(var e=-1;e<=1;e+=2){
+      ctx.beginPath();ctx.ellipse(clipCx+e*eyeSpread,eyeY,pw*0.08,ph*0.014,0,0,Math.PI*2);
+      ctx.fill();ctx.stroke();
+    }
+  }
+  // 顶部柔光
+  var lg=ctx.createLinearGradient(0,py-ph*0.1,0,py+ph*0.3);
+  lg.addColorStop(0,"rgba(255,255,255,0.04)");lg.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=lg;ctx.fillRect(px-ph*0.2,py-ph*0.1,pw+ph*0.4,ph*0.4);
+}
+
+// --- 逼真口型绘制（多层：口腔→牙齿→舌头→嘴唇）---
+function dhDrawPortraitMouth(ctx,cx,my,mw,open){
+  var oh=open*35;
+  // 口腔（深色内部渐变）
+  var og=ctx.createLinearGradient(cx,my-oh,cx,my+oh);
+  og.addColorStop(0,"#4a1515");og.addColorStop(0.45,"#1a0404");og.addColorStop(1,"#3a1010");
+  ctx.fillStyle=og;
+  ctx.beginPath();ctx.ellipse(cx,my,mw*0.78,oh*0.62,0,0,Math.PI*2);ctx.fill();
+  // 上排牙齿
+  if(open>0.08){
+    ctx.fillStyle="#faf6ee";
+    ctx.beginPath();ctx.ellipse(cx,my-oh*0.22,mw*0.5,oh*0.17,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="rgba(185,175,165,0.45)";ctx.lineWidth=0.6;
+    for(var t=-2;t<=2;t++){
+      ctx.beginPath();ctx.moveTo(cx+t*mw*0.12,my-oh*0.12);ctx.lineTo(cx+t*mw*0.12,my-oh*0.36);ctx.stroke();
+    }
+  }
+  // 舌头
+  if(open>0.18){
+    ctx.fillStyle="#d47a6c";
+    ctx.beginPath();ctx.ellipse(cx,my+oh*0.3,mw*0.38,oh*0.2,0,0,Math.PI*2);ctx.fill();
+  }
+  // 上唇
+  ctx.strokeStyle="rgba(185,88,78,0.78)";ctx.lineWidth=2.2;ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(cx-mw,my);
+  ctx.quadraticCurveTo(cx-mw*0.45,my-oh*0.84,cx+0.5,my-oh*0.8);
+  ctx.quadraticCurveTo(cx+mw*0.45,my-oh*0.84,cx+mw,my);
+  ctx.stroke();
+  // 下唇
+  ctx.beginPath();
+  ctx.moveTo(cx-mw,my);
+  ctx.quadraticCurveTo(cx-mw*0.45,my+oh*0.74,cx+0.5,my+oh*0.7);
+  ctx.quadraticCurveTo(cx+mw*0.45,my+oh*0.74,cx+mw,my);
+  ctx.stroke();
+}
+
+// --- 样式管理 ---
+function dhSetStyle(style,el){dhCurrentStyle=style;var btns=document.querySelectorAll("#dhStyleRow .dh-style-btn");for(var i=0;i<btns.length;i++){btns[i].classList.remove("active");btns[i].style.background="";btns[i].style.borderColor="rgba(255,255,255,0.15)";btns[i].style.color="rgba(255,255,255,0.6)";}if(el){el.classList.add("active");el.style.background="rgba(68,124,255,0.2)";el.style.borderColor="rgba(68,124,255,0.4)";el.style.color="#fff";}dhConfig.usePhoto=false;dhApplyStyle();localStorage.setItem("dh_style",style);}
+function dhApplyStyle(){var st=DH_STYLES[dhCurrentStyle]||DH_STYLES.business;dhConfig.skin=st.skin;dhConfig.skinShadow=st.skinShadow;dhConfig.hair=st.hair;dhConfig.hairHighlight=st.hairHighlight;dhConfig.hairStyle=st.hairStyle;dhConfig.eyeColor=st.eyeColor;dhConfig.lipColor=st.lipColor;dhConfig.shirt=st.shirt;dhConfig.suit=st.suit;dhConfig.tie=st.tie;dhConfig.glasses=st.glasses;dhConfig.gender=st.gender;dhConfig.bgGrad1=st.bgGrad1;dhConfig.bgGrad2=st.bgGrad2;dhConfig.bgGrad3=st.bgGrad3;dhConfig.usePhoto=st.usePhoto&&!!dhPhotoImg;}
+
+// --- 照片/视频上传 ---
+function dhUploadPhoto(input){
+  var file=input.files[0];if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    dhPhotoImg=new Image();
+    dhPhotoImg.onload=function(){
+      dhApplyStyle();
+      var info=document.getElementById("dhPhotoInfo");
+      if(info){info.classList.remove("hidden");info.textContent="📷 照片已加载 ("+dhPhotoImg.width+"×"+dhPhotoImg.height+") — 数字人形象已生成";}
+      var clr=document.getElementById("dhClearPhoto");if(clr)clr.classList.remove("hidden");
+      showToast("✅ 数字人形象已生成");
+    };
+    dhPhotoImg.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function dhUploadVideo(input){
+  var file=input.files[0];if(!file)return;
+  showToast("⏳ 正在提取视频帧...");
+  var url=URL.createObjectURL(file);
+  var video=document.createElement("video");
+  video.preload="metadata";video.muted=true;video.playsInline=true;
+  video.onloadeddata=function(){video.currentTime=Math.min(0.5,video.duration*0.1||0.5);};
+  video.onseeked=function(){
+    var cvs=document.createElement("canvas");
+    cvs.width=video.videoWidth||640;cvs.height=video.videoHeight||480;
+    var ctx2=cvs.getContext("2d");ctx2.drawImage(video,0,0,cvs.width,cvs.height);
+    dhPhotoImg=new Image();
+    dhPhotoImg.onload=function(){
+      dhApplyStyle();
+      var info=document.getElementById("dhPhotoInfo");
+      if(info){info.classList.remove("hidden");info.textContent="🎬 视频帧已提取 — 数字人形象已生成";}
+      var clr=document.getElementById("dhClearPhoto");if(clr)clr.classList.remove("hidden");
+      showToast("✅ 数字人形象已生成");
+    };
+    dhPhotoImg.src=cvs.toDataURL("image/jpeg",0.9);
+    URL.revokeObjectURL(url);
+  };
+  video.onerror=function(){URL.revokeObjectURL(url);showToast("❌ 视频加载失败");};
+  video.src=url;video.load();
+}
+function dhClearPhoto(){dhPhotoImg=null;dhConfig.usePhoto=false;dhApplyStyle();var info=document.getElementById("dhPhotoInfo");if(info){info.classList.add("hidden");info.textContent="";}var clr=document.getElementById("dhClearPhoto");if(clr)clr.classList.add("hidden");showToast("🗑 形象照片已清除");}
+
+// --- 语音管理 ---
+function buildVoicePicker(){var c=document.getElementById("voicePicker");if(!c)return;if(!window.speechSynthesis){c.innerHTML='<span class="text-white/40 text-[11px]">⚠️ 浏览器不支持语音合成</span>';return;}var voices=window.speechSynthesis.getVoices();if(voices.length===0){c.innerHTML='<span class="text-white/25 text-[11px]">⏳ 语音加载中，点击 🔄刷新 重试</span>';return;}var html="";for(var i=0;i<voices.length&&i<20;i++){var v=voices[i],ll=v.lang||"unknown",loc=v.localService?" · 本地":"";html+='<div class="voice-item flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer btn-press" style="background:#0a0a18;border:1px solid transparent;margin:1px 0" data-uri="'+v.voiceURI.replace(/"/g,"&amp;quot;")+'" onclick="selectTtsVoice(this)">';html+='<span class="text-white text-[12px] line1 flex-1 min-w-0">'+(v.default?"⭐ ":"")+v.name+'</span>';html+='<span class="text-white/30 text-[10px] flex-shrink-0 ml-2">'+ll+loc+'</span></div>';}c.innerHTML=html;var su=localStorage.getItem("tp_selected_voice");if(su){var items=c.querySelectorAll(".voice-item");for(var j=0;j<items.length;j++){if(items[j].getAttribute("data-uri")===su){items[j].style.background="rgba(68,124,255,0.2)";items[j].style.borderColor="rgba(68,124,255,0.4)";}}}}
+function selectTtsVoice(el){var uri=el.getAttribute("data-uri");localStorage.setItem("tp_selected_voice",uri);var items=document.querySelectorAll("#voicePicker .voice-item");for(var i=0;i<items.length;i++){items[i].style.background="#0a0a18";items[i].style.borderColor="transparent";}el.style.background="rgba(68,124,255,0.2)";el.style.borderColor="rgba(68,124,255,0.4)";showToast("🔊 已选择语音");}
+
+// --- Edge TTS（免费高质量语音）---
+function dhEdgeTtsSpeak(text,rate){
+  var voice=dhAiConfig.ttsVoice||"zh-CN-XiaoxiaoNeural";
+  var rateStr=rate?String(Math.round((rate-1)*50)):"0";
+  var ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="zh-CN"><voice name="'+voice+'"><prosody rate="'+rateStr+'%" pitch="+0Hz">'+text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</prosody></voice></speak>';
+  fetch("https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4",{
+    method:"POST",headers:{"Content-Type":"application/ssml+xml","X-Microsoft-OutputFormat":"audio-24khz-48kbitrate-mono-mp3"},
+    body:ssml
+  }).then(function(res){
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    return res.arrayBuffer();
+  }).then(function(buf){
+    var blob=new Blob([buf],{type:"audio/mpeg"});
+    var url=URL.createObjectURL(blob);
+    if(dhEdgeAudio){dhEdgeAudio.pause();URL.revokeObjectURL(dhEdgeAudio.src);}
+    dhEdgeAudio=new Audio(url);
+    dhEdgeAudio.onended=function(){dhState.speaking=false;dhState.targetMouth=0;var b=document.getElementById("dhSpeakBadge");if(b)b.classList.add("hidden");var bt=document.getElementById("dhSpeakBtn");if(bt){bt.textContent="🔊 开始播报";bt.onclick=dhSpeak;}showToast("✅ 播报完成");};
+    dhEdgeAudio.onerror=function(){dhState.speaking=false;dhState.targetMouth=0;var b=document.getElementById("dhSpeakBadge");if(b)b.classList.add("hidden");var bt=document.getElementById("dhSpeakBtn");if(bt){bt.textContent="🔊 开始播报";bt.onclick=dhSpeak;}showToast("❌ Edge TTS播放失败");};
+    dhEdgeAudio.play().catch(function(){showToast("⚠️ 自动播放被阻止，请手动点击播报");});
+  }).catch(function(err){
+    showToast("❌ Edge TTS请求失败: "+err.message);
+    dhState.speaking=false;dhState.targetMouth=0;
+    var b=document.getElementById("dhSpeakBadge");if(b)b.classList.add("hidden");
+    var bt=document.getElementById("dhSpeakBtn");if(bt){bt.textContent="🔊 开始播报";bt.onclick=dhSpeak;}
+  });
+}
+
+// --- 播报控制 ---
+function dhSpeak(){
+  var te=document.getElementById("dhText");var text=te&&te.value?te.value.trim():"";
+  if(!text){showToast("⚠️ 请输入播报文案");return;}
+  // Edge TTS 模式
+  if(dhAiConfig.ttsProvider==="edge"){
+    dhState.speaking=true;dhState.speechStart=performance.now();
+    var badge=document.getElementById("dhSpeakBadge");if(badge)badge.classList.remove("hidden");
+    var btn=document.getElementById("dhSpeakBtn");if(btn){btn.textContent="⏸ 停止播报";btn.onclick=dhStop;}
+    var re=document.getElementById("dhRate");var rate=re?parseFloat(re.value):1;
+    dhEdgeTtsSpeak(text,rate);
+    showToast("🔊 Edge TTS 播报中...");
+    return;
+  }
+  // 系统 TTS 模式
+  if(!window.speechSynthesis){showToast("⚠️ 浏览器不支持语音合成");return;}
+  window.speechSynthesis.cancel();
+  var utter=new SpeechSynthesisUtterance(text);utter.lang="zh-CN";
+  var re2=document.getElementById("dhRate");utter.rate=re2?parseFloat(re2.value):1;
+  var su=localStorage.getItem("tp_selected_voice");
+  if(su){var voices=window.speechSynthesis.getVoices();for(var i=0;i<voices.length;i++){if(voices[i].voiceURI===su){utter.voice=voices[i];break;}}}
+  dhState.speaking=true;dhState.speechStart=performance.now();
+  var badge2=document.getElementById("dhSpeakBadge");if(badge2)badge2.classList.remove("hidden");
+  var btn2=document.getElementById("dhSpeakBtn");if(btn2){btn2.textContent="⏸ 停止播报";btn2.onclick=dhStop;}
+  utter.onend=function(){dhState.speaking=false;dhState.targetMouth=0;var b=document.getElementById("dhSpeakBadge");if(b)b.classList.add("hidden");var bt=document.getElementById("dhSpeakBtn");if(bt){bt.textContent="🔊 开始播报";bt.onclick=dhSpeak;}showToast("✅ 播报完成");};
+  utter.onerror=function(){dhState.speaking=false;dhState.targetMouth=0;var b=document.getElementById("dhSpeakBadge");if(b)b.classList.add("hidden");var bt=document.getElementById("dhSpeakBtn");if(bt){bt.textContent="🔊 开始播报";bt.onclick=dhSpeak;}};
+  window.speechSynthesis.speak(utter);showToast("🔊 播报中...");
+}
+function dhStop(){
+  if(window.speechSynthesis)window.speechSynthesis.cancel();
+  if(dhEdgeAudio){dhEdgeAudio.pause();if(dhEdgeAudio.src)URL.revokeObjectURL(dhEdgeAudio.src);dhEdgeAudio=null;}
+  dhState.speaking=false;dhState.targetMouth=0;
+  var b=document.getElementById("dhSpeakBadge");if(b)b.classList.add("hidden");
+  var bt=document.getElementById("dhSpeakBtn");if(bt){bt.textContent="🔊 开始播报";bt.onclick=dhSpeak;}
+}
+
+// --- 视频录制 ---
+function dhToggleRecord(){if(dhState.recording)dhStopRecord();else dhStartRecord();}
+function dhStartRecord(){
+  if(!dhCanvas){showToast("⚠️ 画布未初始化");return;}
+  var vs=dhCanvas.captureStream(30);
+  try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){var actx=new AC(),dest=actx.createMediaStreamDestination(),cmb=new MediaStream();var vt=vs.getVideoTracks();for(var vi=0;vi<vt.length;vi++)cmb.addTrack(vt[vi]);var at=dest.stream.getAudioTracks();for(var ai=0;ai<at.length;ai++)cmb.addTrack(at[ai]);vs=cmb;}}catch(e){}
+  var mt="";var types=["video/webm;codecs=vp8","video/webm","video/mp4"];
+  for(var k=0;k<types.length;k++){try{if(MediaRecorder.isTypeSupported(types[k])){mt=types[k];break;}}catch(e){}}
+  if(!mt){showToast("⚠️ 设备不支持视频录制");return;}
+  dhRecordedChunks=[];
+  try{dhMediaRecorder=new MediaRecorder(vs,{mimeType:mt,videoBitsPerSecond:2500000});}catch(e){dhMediaRecorder=new MediaRecorder(vs);}
+  dhMediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size>0)dhRecordedChunks.push(e.data);};
+  dhMediaRecorder.onstop=function(){dhRecordedBlob=new Blob(dhRecordedChunks,{type:mt||"video/webm"});var url=URL.createObjectURL(dhRecordedBlob);var rd=document.getElementById("dhResult");var rv=document.getElementById("dhResultVideo");if(rd)rd.classList.remove("hidden");if(rv){rv.src=url;rv.load();}showToast("✅ 录制完成！");};
+  dhMediaRecorder.start();dhState.recording=true;
+  var badge=document.getElementById("dhRecordBadge");if(badge)badge.classList.remove("hidden");
+  var btn=document.getElementById("dhRecordBtn");if(btn){btn.textContent="⏹ 停止";btn.style.borderColor="rgba(255,255,255,0.5)";btn.style.color="#fff";}
+  showToast("🔴 录制中...");
+}
+function dhStopRecord(){
+  if(dhMediaRecorder&&dhMediaRecorder.state==="recording")dhMediaRecorder.stop();
+  dhState.recording=false;
+  var badge=document.getElementById("dhRecordBadge");if(badge)badge.classList.add("hidden");
+  var btn=document.getElementById("dhRecordBtn");if(btn){btn.textContent="🔴 录制";btn.style.borderColor="rgba(239,68,68,0.3)";btn.style.color="rgb(248,113,113)";}
+}
+function dhDownload(){
+  if(!dhRecordedBlob){showToast("⚠️ 请先录制视频");return;}
+  var url=URL.createObjectURL(dhRecordedBlob);var a=document.createElement("a");a.href=url;a.download="digital_human_"+new Date().getTime()+".webm";document.body.appendChild(a);a.click();document.body.removeChild(a);showToast("💾 下载中...");
+}
+function dhClearResult(){
+  var rd=document.getElementById("dhResult");var rv=document.getElementById("dhResultVideo");if(rd)rd.classList.add("hidden");if(rv)rv.src="";if(dhRecordedBlob)dhRecordedBlob=null;dhRecordedChunks=[];showToast("🗑 结果已清除");
+}
 function toggleRemoteSwitch(el) { const dot=el.firstElementChild;const isOn=dot.classList.contains('translate-x-5');if(isOn){dot.classList.remove('translate-x-5');dot.classList.add('translate-x-0');el.classList.remove('bg-[#447cff]');el.classList.add('bg-white/10')}else{dot.classList.remove('translate-x-0');dot.classList.add('translate-x-5');el.classList.remove('bg-white/10');el.classList.add('bg-[#447cff]')}const info=document.getElementById('remoteQRInfo');if(!isOn){info.classList.remove('hidden');const url=window.location.origin+window.location.pathname+'?remote=1';document.getElementById('remoteUrl').textContent=url;if(!window._rc){window._rc=new BroadcastChannel('teleprompter_remote');window._rc.onmessage=function(e){if(e.data==='pause'&&isPlaying)togglePlayPause();if(e.data==='play'&&!isPlaying)togglePlayPause()}}}else{info.classList.add('hidden')} }
 function copyRemoteUrl() { navigator.clipboard.writeText(document.getElementById('remoteUrl').textContent).then(()=>showToast('📋 Copied')).catch(()=>showToast('⚠️ Copy failed')) }
 
@@ -3269,588 +3588,6 @@ function loadAiConfig() {
 }
 loadAiConfig();
 
-// ===================================================================
-// 本地模型配置：Sonic视频模型 / TTS语音模型 / 声音克隆
-// ===================================================================
-let localModelConfig = {
-  sonicEnabled: false,          // Sonic视频对口型模型
-  sonicEndpoint: 'http://localhost:8765',
-  ttsBackend: 'browser',        // 'browser' | 'piper' | 'clone'
-  piperEndpoint: 'http://localhost:5000',
-  cloneEnabled: false,          // 声音克隆
-  cloneEndpoint: 'http://localhost:7860',
-  clonedVoiceId: '',
-  clonedVoiceName: '',
-};
-
-function loadLocalModelConfig() {
-  try { const saved = JSON.parse(localStorage.getItem('tp_local_model')); if (saved) localModelConfig = saved; } catch(e) {}
-  updateLocalModelUI();
-}
-loadLocalModelConfig();
-
-function saveLocalModelConfig() {
-  localStorage.setItem('tp_local_model', JSON.stringify(localModelConfig));
-  updateLocalModelUI();
-  showToast('✅ 本地模型配置已保存');
-}
-
-function updateLocalModelUI() {
-  const status = document.getElementById('localModelStatus');
-  if (!status) return;
-  const parts = [];
-  if (localModelConfig.sonicEnabled) parts.push('🎬 Sonic视频模型');
-  else parts.push('🎬 视频模型: 模拟');
-  if (localModelConfig.ttsBackend === 'piper') parts.push('🔊 Piper TTS');
-  else if (localModelConfig.ttsBackend === 'clone') parts.push('🗣️ 声音克隆');
-  else parts.push('🔊 浏览器TTS');
-  if (localModelConfig.cloneEnabled) parts.push('🧬 克隆就绪');
-  status.innerHTML = parts.map(p => `<span class="px-2 py-0.5 rounded-full" style="background:rgba(68,124,255,0.1);font-size:10px">${p}</span>`).join(' ');
-}
-
-// 本地模型设置面板开关
-function toggleLocalModelSettings() {
-  const panel = document.getElementById('localModelSettings');
-  if (!panel) return;
-  panel.classList.toggle('hidden');
-  if (!panel.classList.contains('hidden')) {
-    const sonicEp = document.getElementById('sonicEndpoint');
-    const piperEp = document.getElementById('piperEndpoint');
-    const cloneEp = document.getElementById('cloneEndpoint');
-    if (sonicEp) sonicEp.value = localModelConfig.sonicEndpoint;
-    if (piperEp) piperEp.value = localModelConfig.piperEndpoint;
-    if (cloneEp) cloneEp.value = localModelConfig.cloneEndpoint;
-    updateSonicToggleUI();
-    updateTtsBackendUI();
-    if (localModelConfig.cloneEnabled) {
-      const info = document.getElementById('cloneVoiceInfo');
-      if (info) { info.classList.remove('hidden'); info.textContent = '已克隆：' + (localModelConfig.clonedVoiceName || localModelConfig.clonedVoiceId); }
-    }
-    panel.scrollIntoView({ behavior: 'smooth' });
-  }
-}
-
-function updateSonicToggleUI() {
-  const dot = document.getElementById('sonicToggleDot');
-  const bg = document.getElementById('sonicToggle');
-  const config = document.getElementById('sonicConfig');
-  if (!dot || !bg) return;
-  if (localModelConfig.sonicEnabled) {
-    dot.style.transform = 'translateX(20px)';
-    bg.style.background = '#447cff';
-  } else {
-    dot.style.transform = 'translateX(0)';
-    bg.style.background = 'rgba(255,255,255,0.1)';
-  }
-  if (config) config.classList.toggle('hidden', !localModelConfig.sonicEnabled);
-}
-
-function toggleSonic() {
-  localModelConfig.sonicEnabled = !localModelConfig.sonicEnabled;
-  updateSonicToggleUI();
-  saveLocalModelConfig();
-}
-
-function updateTtsBackendUI() {
-  ['browser','piper','clone'].forEach(k => {
-    const el = document.getElementById('ttsBackend-'+k);
-    if (!el) return;
-    if (k === localModelConfig.ttsBackend) {
-      el.classList.add('border-[#447cff]'); el.classList.remove('border-transparent');
-    } else {
-      el.classList.remove('border-[#447cff]'); el.classList.add('border-transparent');
-    }
-  });
-  const piperConfig = document.getElementById('piperConfig');
-  if (piperConfig) piperConfig.classList.toggle('hidden', localModelConfig.ttsBackend !== 'piper');
-}
-
-function selectTtsBackend(backend) {
-  localModelConfig.ttsBackend = backend;
-  updateTtsBackendUI();
-  saveLocalModelConfig();
-}
-
-function toggleVoiceMode(mode) {
-  const ttsArea = document.getElementById('ttsInputArea');
-  const recordArea = document.getElementById('selfRecordArea');
-  const cloneArea = document.getElementById('cloneVoiceArea');
-  if (ttsArea) ttsArea.classList.toggle('hidden', mode !== 'tts');
-  if (recordArea) recordArea.classList.toggle('hidden', mode === 'clone');
-  if (cloneArea) cloneArea.classList.toggle('hidden', mode !== 'clone');
-  if (mode === 'clone' && !localModelConfig.cloneEnabled) {
-    recordArea.classList.remove('hidden');
-    showToast('💡 请先录制声音并克隆');
-  }
-}
-
-async function testSonicConnection() {
-  const endpoint = document.getElementById('sonicEndpoint')?.value?.trim() || localModelConfig.sonicEndpoint;
-  const result = document.getElementById('sonicTestResult');
-  if (result) { result.classList.remove('hidden'); result.textContent = '⏳ 测试Sonic连接...'; }
-  try {
-    const resp = await fetch(endpoint + '/health', { method: 'GET', signal: AbortSignal.timeout(5000) });
-    if (resp.ok) {
-      if (result) result.innerHTML = '✅ Sonic服务器连接成功！GPU推理就绪';
-      showToast('✅ Sonic连接成功');
-    } else {
-      if (result) result.innerHTML = '⚠️ 服务器返回 ' + resp.status;
-      showToast('⚠️ Sonic: ' + resp.status);
-    }
-  } catch(e) {
-    if (result) result.innerHTML = '❌ 连接失败：' + e.message + '<br><span class="text-white/20">请确保Sonic服务已启动</span>';
-    showToast('⚠️ Sonic连接失败');
-  }
-}
-
-async function testPiperConnection() {
-  const endpoint = document.getElementById('piperEndpoint')?.value?.trim() || localModelConfig.piperEndpoint;
-  try {
-    const resp = await fetch(endpoint + '/voices', { method: 'GET', signal: AbortSignal.timeout(5000) });
-    if (resp.ok) {
-      const data = await resp.json();
-      showToast('✅ Piper就绪 · ' + (data.voices?.length || '?') + '个声音');
-    } else {
-      showToast('⚠️ Piper: ' + resp.status);
-    }
-  } catch(e) {
-    showToast('⚠️ Piper连接失败');
-  }
-}
-
-async function testCloneConnection() {
-  const endpoint = document.getElementById('cloneEndpoint')?.value?.trim() || localModelConfig.cloneEndpoint;
-  try {
-    const resp = await fetch(endpoint + '/voices', { method: 'GET', signal: AbortSignal.timeout(5000) });
-    if (resp.ok) {
-      const data = await resp.json();
-      showToast('✅ 克隆服务就绪 · ' + (data.length || 'OK'));
-    } else {
-      showToast('⚠️ 克隆服务: ' + resp.status);
-    }
-  } catch(e) {
-    showToast('⚠️ 克隆服务连接失败');
-  }
-}
-
-// ===================================================================
-// 增强TTS：完整语音选择器 + 本地Piper TTS服务器支持
-// ===================================================================
-let selectedTtsVoice = null;
-
-function getAvailableVoices() {
-  if (!window.speechSynthesis) return [];
-  return window.speechSynthesis.getVoices();
-}
-
-function buildVoicePicker() {
-  const container = document.getElementById('voicePicker');
-  if (!container) return;
-  const voices = getAvailableVoices();
-  if (voices.length === 0) {
-    container.innerHTML = '<span class="text-white/25 text-[11px]">⏳ 加载语音列表中...</span>';
-    return;
-  }
-  // 评分系统：优先本机高品质语音
-  const scored = voices.map(v => {
-    let score = 0;
-    if (v.localService) score += 3;      // 本地语音优先
-    if (v.name.includes('Premium') || v.name.includes('Enhanced') || v.name.includes('Wavenet')) score += 3;
-    if (v.name.includes('Natural') || v.name.includes('Neural')) score += 2;
-    if (v.lang.startsWith('zh')) score += 1; // 中文优先
-    if (v.default) score += 1;
-    return { voice: v, score };
-  }).sort((a, b) => b.score - a.score);
-
-  const topVoices = scored.slice(0, 12); // 显示前12个最佳语音
-  const savedVoiceUri = localStorage.getItem('tp_selected_voice');
-
-  container.innerHTML = topVoices.map(({ voice, score }, i) => {
-    const selected = voice.voiceURI === savedVoiceUri;
-    const badge = score >= 5 ? '⭐' : score >= 3 ? '👍' : '';
-    return `<div class="flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer btn-press ${selected ? 'bg-[#447cff]/20 border border-[#447cff]/40' : 'bg-[#0a0a18] border border-transparent'}" onclick="selectTtsVoice('${voice.voiceURI.replace(/'/g, "\\'")}', this)" data-uri="${voice.voiceURI.replace(/'/g, "\\'")}">
-      <div class="flex-1 min-w-0">
-        <div class="text-white text-[12px] line1">${badge} ${voice.name}</div>
-        <div class="text-white/30 text-[10px]">${voice.lang}${voice.localService ? ' · 本地' : ' · 云端'}</div>
-      </div>
-      ${selected ? '<span class="text-[#447cff] text-sm">✓</span>' : ''}
-    </div>`;
-  }).join('');
-}
-
-function selectTtsVoice(uri, el) {
-  localStorage.setItem('tp_selected_voice', uri);
-  const voices = getAvailableVoices();
-  selectedTtsVoice = voices.find(v => v.voiceURI === uri) || null;
-  // Update UI
-  document.querySelectorAll('#voicePicker > div').forEach(d => {
-    d.classList.remove('bg-[#447cff]/20', 'border-[#447cff]/40');
-    d.classList.add('bg-[#0a0a18]', 'border-transparent');
-    const check = d.querySelector('.text-\\[\\#447cff\\]');
-    if (check) check.remove();
-  });
-  el.classList.remove('bg-[#0a0a18]', 'border-transparent');
-  el.classList.add('bg-[#447cff]/20', 'border-[#447cff]/40');
-  const nameEl = el.querySelector('.text-white');
-  const existingCheck = el.querySelector('.text-\\[\\#447cff\\]');
-  if (!existingCheck && nameEl) {
-    const check = document.createElement('span');
-    check.className = 'text-[#447cff] text-sm flex-shrink-0';
-    check.textContent = '✓';
-    el.appendChild(check);
-  }
-  showToast('🔊 已选择：' + (selectedTtsVoice?.name || '默认'));
-}
-
-function enhancedTTS(text) {
-  return new Promise((resolve, reject) => {
-    if (!window.speechSynthesis) { reject(new Error('TTS not supported')); return; }
-    window.speechSynthesis.cancel();
-
-    // 如果配置了Piper本地TTS服务器
-    if (localModelConfig.ttsBackend === 'piper') {
-      piperTTS(text).then(resolve).catch(() => {
-        // Fallback to browser TTS
-        browserTTS(text).then(resolve).catch(reject);
-      });
-      return;
-    }
-
-    // 如果配置了声音克隆
-    if (localModelConfig.ttsBackend === 'clone' && localModelConfig.cloneEnabled && localModelConfig.clonedVoiceId) {
-      cloneTTS(text).then(resolve).catch(() => {
-        browserTTS(text).then(resolve).catch(reject);
-      });
-      return;
-    }
-
-    // 默认浏览器TTS
-    browserTTS(text).then(resolve).catch(reject);
-  });
-}
-
-function browserTTS(text) {
-  return new Promise((resolve, reject) => {
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = currentLang === 'zh-CN' ? 'zh-CN' : currentLang === 'ja' ? 'ja-JP' : currentLang === 'ko' ? 'ko-KR' : 'en-US';
-    utter.rate = parseFloat(document.getElementById('ttsRate')?.value || 1);
-
-    // 使用用户选择的语音
-    if (selectedTtsVoice) {
-      utter.voice = selectedTtsVoice;
-    } else {
-      const voices = getAvailableVoices();
-      const savedUri = localStorage.getItem('tp_selected_voice');
-      if (savedUri) {
-        const match = voices.find(v => v.voiceURI === savedUri);
-        if (match) { utter.voice = match; selectedTtsVoice = match; }
-      }
-      if (!utter.voice) {
-        // 自动匹配：优选本地中文语音
-        const match = voices.find(v => v.localService && v.lang.startsWith('zh'));
-        if (match) utter.voice = match;
-      }
-    }
-
-    utter.onend = () => resolve();
-    utter.onerror = (e) => reject(e);
-    window.speechSynthesis.speak(utter);
-    showToast('🔊 ' + (currentLang === 'zh-CN' ? '播放中...' : 'Speaking...'));
-  });
-}
-
-// Piper TTS本地服务器 (https://github.com/rhasspy/piper)
-async function piperTTS(text) {
-  const endpoint = localModelConfig.piperEndpoint;
-  const resp = await fetch(endpoint + '/synthesize', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: text, lang: currentLang === 'zh-CN' ? 'zh' : 'en' })
-  });
-  if (!resp.ok) throw new Error('Piper TTS failed: ' + resp.status);
-  const blob = await resp.blob();
-  const audio = new Audio(URL.createObjectURL(blob));
-  return new Promise((resolve, reject) => {
-    audio.onended = () => resolve();
-    audio.onerror = (e) => reject(e);
-    audio.play();
-  });
-}
-
-// 声音克隆TTS (本地克隆服务器)
-async function cloneTTS(text) {
-  const endpoint = localModelConfig.cloneEndpoint;
-  const resp = await fetch(endpoint + '/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text: text,
-      voice_id: localModelConfig.clonedVoiceId,
-      language: currentLang === 'zh-CN' ? 'zh' : 'en'
-    })
-  });
-  if (!resp.ok) throw new Error('Clone TTS failed: ' + resp.status);
-  const blob = await resp.blob();
-  const audio = new Audio(URL.createObjectURL(blob));
-  return new Promise((resolve, reject) => {
-    audio.onended = () => resolve();
-    audio.onerror = (e) => reject(e);
-    audio.play();
-  });
-}
-
-// ===================================================================
-// 自己配音录制功能
-// ===================================================================
-let selfRecordStream = null;
-let selfRecordRecorder = null;
-let selfRecordChunks = [];
-let selfRecordBlob = null;
-let isSelfRecording = false;
-let selfRecordTimer = null;
-let selfRecordSeconds = 0;
-
-async function startSelfRecord() {
-  if (isSelfRecording) return;
-  try {
-    selfRecordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    selfRecordRecorder = new MediaRecorder(selfRecordStream, { mimeType: 'audio/webm;codecs=opus' });
-    selfRecordChunks = [];
-    selfRecordRecorder.ondataavailable = e => { if (e.data.size > 0) selfRecordChunks.push(e.data); };
-    selfRecordRecorder.onstop = () => {
-      selfRecordBlob = new Blob(selfRecordChunks, { type: 'audio/webm' });
-      const url = URL.createObjectURL(selfRecordBlob);
-      const audio = document.getElementById('selfRecordAudio');
-      if (audio) { audio.src = url; audio.classList.remove('hidden'); }
-      document.getElementById('selfRecordPlayBtn')?.classList.remove('hidden');
-      document.getElementById('selfRecordCloneBtn')?.classList.remove('hidden');
-      document.getElementById('selfRecordDeleteBtn')?.classList.remove('hidden');
-      document.getElementById('selfRecordStartBtn')?.classList.remove('hidden');
-      document.getElementById('selfRecordStopBtn')?.classList.add('hidden');
-      document.getElementById('selfRecordWave')?.classList.add('hidden');
-      showToast('✅ 配音录制完成 · ' + selfRecordSeconds + '秒');
-      updateSelfRecordDuration();
-    };
-    selfRecordRecorder.start();
-    isSelfRecording = true;
-    selfRecordSeconds = 0;
-    document.getElementById('selfRecordStartBtn')?.classList.add('hidden');
-    document.getElementById('selfRecordStopBtn')?.classList.remove('hidden');
-    document.getElementById('selfRecordWave')?.classList.remove('hidden');
-    document.getElementById('selfRecordTimer')?.classList.remove('hidden');
-    selfRecordTimer = setInterval(() => {
-      selfRecordSeconds++;
-      const timer = document.getElementById('selfRecordTimer');
-      if (timer) timer.textContent = String(Math.floor(selfRecordSeconds / 60)).padStart(2, '0') + ':' + String(selfRecordSeconds % 60).padStart(2, '0');
-    }, 1000);
-    updateRecordingWave();
-  } catch(e) {
-    showToast('⚠️ 无法访问麦克风：' + e.message);
-  }
-}
-
-function stopSelfRecord() {
-  if (!isSelfRecording) return;
-  if (selfRecordRecorder && selfRecordRecorder.state === 'recording') selfRecordRecorder.stop();
-  if (selfRecordStream) { selfRecordStream.getTracks().forEach(t => t.stop()); selfRecordStream = null; }
-  isSelfRecording = false;
-  clearInterval(selfRecordTimer);
-  document.getElementById('selfRecordWave')?.classList.add('hidden');
-}
-
-function playSelfRecord() {
-  const audio = document.getElementById('selfRecordAudio');
-  if (audio && selfRecordBlob) { audio.play(); }
-}
-
-function deleteSelfRecord() {
-  selfRecordBlob = null;
-  selfRecordChunks = [];
-  const audio = document.getElementById('selfRecordAudio');
-  if (audio) { audio.src = ''; audio.classList.add('hidden'); }
-  document.getElementById('selfRecordPlayBtn')?.classList.add('hidden');
-  document.getElementById('selfRecordCloneBtn')?.classList.add('hidden');
-  document.getElementById('selfRecordDeleteBtn')?.classList.add('hidden');
-  showToast('🗑️ 配音已删除');
-}
-
-function updateSelfRecordDuration() {
-  const dur = document.getElementById('selfRecordDuration');
-  if (dur) dur.textContent = selfRecordSeconds + '秒';
-}
-
-let waveAnimId = null;
-function updateRecordingWave() {
-  if (!isSelfRecording) { waveAnimId = null; return; }
-  const wave = document.getElementById('selfRecordWave');
-  if (wave) {
-    const bars = wave.querySelectorAll('.wave-bar');
-    bars.forEach(b => {
-      b.style.height = (8 + Math.random() * 32) + 'px';
-    });
-  }
-  waveAnimId = requestAnimationFrame(updateRecordingWave);
-}
-
-// ===================================================================
-// 声音克隆：发送录音样本到本地克隆服务器
-// ===================================================================
-async function cloneVoice() {
-  if (!selfRecordBlob) { showToast('⚠️ 请先录制配音样本'); return; }
-  if (!localModelConfig.cloneEndpoint) { showToast('⚠️ 请先配置声音克隆服务器地址'); return; }
-
-  const status = document.getElementById('cloneStatus');
-  if (status) { status.classList.remove('hidden'); status.innerHTML = '<span class="inline-block w-3 h-3 border-2 border-[#447cff] border-t-transparent rounded-full animate-spin mr-2"></span>正在克隆声音...'; }
-
-  try {
-    const formData = new FormData();
-    formData.append('audio', selfRecordBlob, 'voice_sample.webm');
-    formData.append('name', currentUser?.name || '我的声音');
-
-    const resp = await fetch(localModelConfig.cloneEndpoint + '/clone', {
-      method: 'POST',
-      body: formData
-    });
-    if (!resp.ok) throw new Error('Clone server error: ' + resp.status);
-    const data = await resp.json();
-
-    localModelConfig.clonedVoiceId = data.voice_id || data.id;
-    localModelConfig.clonedVoiceName = data.name || '我的克隆声音';
-    localModelConfig.cloneEnabled = true;
-    localModelConfig.ttsBackend = 'clone';
-    saveLocalModelConfig();
-
-    if (status) status.innerHTML = '✅ 声音克隆成功！已切换到克隆声音模式';
-    showToast('🧬 声音克隆成功！');
-  } catch(e) {
-    if (status) status.innerHTML = '❌ 克隆失败：' + e.message;
-    showToast('⚠️ 克隆失败：' + e.message);
-  }
-}
-
-// ===================================================================
-// Sonic 本地视频模型：AI对口型生成
-// ===================================================================
-async function generateLipSync() {
-  const videoInput = document.getElementById('lipsyncVideoInput');
-  const videoFile = videoInput?.files?.[0];
-  if (!videoFile) { showToast('⚠️ 请先上传视频模板'); return; }
-
-  const ttsText = document.getElementById('ttsText')?.value?.trim();
-  const selfRecordAudio = selfRecordBlob;
-  if (!ttsText && !selfRecordAudio) { showToast('⚠️ 请输入文字或录制配音'); return; }
-
-  // 扣减AI对口型时长
-  if (!consumeLipsyncMinute()) {
-    showToast('⚠️ AI对口型次数已用完，请购买更多时长');
-    document.getElementById('vipGateTitle').textContent = '⏱️ AI对口型次数已用完';
-    document.getElementById('vipGateDesc').textContent = '本月免费次数已用完，请购买更多时长继续使用';
-    document.getElementById('vipGateSingleBtn').style.display = 'block';
-    document.getElementById('vipGateSingleBtn').textContent = '⏱️ 购买AI对口型时长 (¥5/分钟)';
-    document.getElementById('vipGateOverlay').classList.add('show');
-    vipGateFeatureKey = 'lipsync';
-    return;
-  }
-  updateVipStatusBar();
-
-  const status = document.getElementById('lipsyncGenStatus');
-  const progressBar = document.getElementById('lipsyncProgress');
-  if (status) { status.classList.remove('hidden'); status.innerHTML = '⏳ 正在准备...'; }
-
-  try {
-    if (localModelConfig.sonicEnabled) {
-      // === 使用本地Sonic服务器 ===
-      if (progressBar) progressBar.classList.remove('hidden');
-      await generateLipSyncSonic(videoFile, ttsText, selfRecordAudio, status, progressBar);
-    } else {
-      // === 模拟模式 ===
-      if (progressBar) progressBar.classList.add('hidden');
-      await simulateLipSync(ttsText, selfRecordAudio, status);
-    }
-  } catch(e) {
-    if (status) status.innerHTML = '❌ 生成失败：' + e.message;
-    showToast('⚠️ 生成失败：' + e.message);
-  }
-}
-
-async function generateLipSyncSonic(videoFile, ttsText, selfRecordAudio, status, progressBar) {
-  const endpoint = localModelConfig.sonicEndpoint;
-  const formData = new FormData();
-  formData.append('video', videoFile);
-
-  if (selfRecordAudio) {
-    formData.append('audio', selfRecordAudio, 'dub.webm');
-  } else if (ttsText) {
-    formData.append('text', ttsText);
-    formData.append('lang', currentLang === 'zh-CN' ? 'zh' : 'en');
-  }
-
-  if (status) status.innerHTML = '📤 上传素材到Sonic服务器...';
-  const resp = await fetch(endpoint + '/generate', {
-    method: 'POST',
-    body: formData
-  });
-  if (!resp.ok) throw new Error('Sonic server error: ' + resp.status);
-  const data = await resp.json();
-  const taskId = data.task_id || data.id;
-
-  // 轮询进度
-  let attempts = 0;
-  while (attempts < 60) {
-    await new Promise(r => setTimeout(r, 2000));
-    const pollResp = await fetch(endpoint + '/status/' + taskId);
-    const pollData = await pollResp.json();
-    if (status) status.innerHTML = '🔄 生成中... ' + (pollData.progress || '') + '%';
-    if (progressBar) {
-      const inner = progressBar.querySelector('.progress-fill');
-      if (inner) inner.style.width = (pollData.progress || 0) + '%';
-    }
-    if (pollData.status === 'completed') {
-      // 下载生成的视频
-      const videoResp = await fetch(endpoint + '/download/' + taskId);
-      const videoBlob = await videoResp.blob();
-      const url = URL.createObjectURL(videoBlob);
-      displayGeneratedVideo(url);
-      if (status) status.innerHTML = '✅ 生成完成！';
-      if (progressBar) progressBar.classList.add('hidden');
-      return;
-    }
-    if (pollData.status === 'failed') throw new Error(pollData.error || 'Sonic generation failed');
-    attempts++;
-  }
-  throw new Error('生成超时，请检查Sonic服务器');
-}
-
-async function simulateLipSync(ttsText, selfRecordAudio, status) {
-  // 模拟处理过程
-  if (status) status.innerHTML = '🎬 模拟生成中（未连接本地模型）...';
-  for (let i = 0; i <= 100; i += 20) {
-    await new Promise(r => setTimeout(r, 600));
-    if (status) status.innerHTML = '🎬 模拟生成中... ' + i + '%';
-  }
-  // 显示示例视频
-  if (status) status.innerHTML = '✅ 模拟生成完成！<br><span class="text-white/30 text-[10px]">（提示：接入本地Sonic模型后可生成真实对口型视频）</span>';
-  const demoVideo = document.getElementById('lipsyncResultVideo');
-  if (demoVideo) {
-    // 使用上传的视频作为预览（实际应用中Sonic会返回处理后的视频）
-    const videoEl = document.getElementById('lipsyncVideo');
-    if (videoEl && videoEl.src) {
-      demoVideo.src = videoEl.src;
-      demoVideo.classList.remove('hidden');
-      document.getElementById('lipsyncResultPlaceholder')?.classList.add('hidden');
-    }
-  }
-}
-
-function displayGeneratedVideo(url) {
-  const video = document.getElementById('lipsyncResultVideo');
-  const placeholder = document.getElementById('lipsyncResultPlaceholder');
-  if (video) { video.src = url; video.classList.remove('hidden'); }
-  if (placeholder) placeholder.classList.add('hidden');
-  const downloadBtn = document.getElementById('lipsyncDownloadBtn');
-  if (downloadBtn) { downloadBtn.classList.remove('hidden'); downloadBtn.onclick = () => { const a = document.createElement('a'); a.href = url; a.download = 'lipsync_' + Date.now() + '.mp4'; a.click(); }; }
-}
-
 function updateAiStatusUI() {
   const brief = document.getElementById('aiModelBrief');
   const label = document.getElementById('aiModelLabel');
@@ -3967,7 +3704,7 @@ function copyRewriteResult() {
 function esc(str) { const d=document.createElement('div');d.textContent=str;return d.innerHTML }
 
 // 遥控器独立页
-if(window.location.search.includes('remote=1')){document.addEventListener('DOMContentLoaded',()=>{document.body.innerHTML=`<div style="background:#0c0c1a;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif;padding:20px"><h2 style="margin-bottom:24px;color:#f59e0b">🎮 Remote Control</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:320px;width:100%"><button onclick="sendCmd('prev')" style="padding:20px;background:#1a1a32;border:1px solid rgba(255,255,255,0.1);border-radius:16px;color:#fff;font-size:24px">⬆ Prev</button><button onclick="sendCmd('next')" style="padding:20px;background:#1a1a32;border:1px solid rgba(255,255,255,0.1);border-radius:16px;color:#fff;font-size:24px">⬇ Next</button><button onclick="sendCmd('play')" style="padding:20px;background:#447cff;border:none;border-radius:16px;color:#fff;font-size:24px;font-weight:700">▶ Play</button><button onclick="sendCmd('pause')" style="padding:20px;background:#ef4444;border:none;border-radius:16px;color:#fff;font-size:24px">⏸ Pause</button></div></div><script>const ch=new BroadcastChannel('teleprompter_remote');function sendCmd(cmd){ch.postMessage(cmd)}<\/script>`})}
+if(window.location.search.includes('remote=1')){document.addEventListener('DOMContentLoaded',function(){document.body.innerHTML=`<div style="background:#0c0c1a;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif;padding:20px"><h2 style="margin-bottom:24px;color:#f59e0b">🎮 Remote Control</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:320px;width:100%"><button onclick="sendCmd('prev')" style="padding:20px;background:#1a1a32;border:1px solid rgba(255,255,255,0.1);border-radius:16px;color:#fff;font-size:24px">⬆ Prev</button><button onclick="sendCmd('next')" style="padding:20px;background:#1a1a32;border:1px solid rgba(255,255,255,0.1);border-radius:16px;color:#fff;font-size:24px">⬇ Next</button><button onclick="sendCmd('play')" style="padding:20px;background:#447cff;border:none;border-radius:16px;color:#fff;font-size:24px;font-weight:700">▶ Play</button><button onclick="sendCmd('pause')" style="padding:20px;background:#ef4444;border:none;border-radius:16px;color:#fff;font-size:24px">⏸ Pause</button></div></div><script>const ch=new BroadcastChannel('teleprompter_remote');function sendCmd(cmd){ch.postMessage(cmd)}<\/script>`})}
 
 // ===================================================================
 
@@ -4749,14 +4486,14 @@ function fbClearAll() {
 }
 // 初始化
 // ===================================================================
-document.addEventListener('DOMContentLoaded',()=>{
+document.addEventListener('DOMContentLoaded',function(){
   applyLanguage(currentLang);
   initDefaultQRCodes();renderCreateCards();refreshMineUI();buildVipCards();buildDurCards();buildVipCompareRows();buildSizeSheet();renderRemoteFeatures();renderNotifyList();updateVipStatusBar();
   // 设置默认台词
   setTeleprompterText(DEFAULT_SCRIPTS[0].content);
-  const si=document.getElementById('searchInput');if(si)si.addEventListener('input',()=>renderCreateCards(si.value));
-  if(window.speechSynthesis){window.speechSynthesis.getVoices();window.speechSynthesis.onvoiceschanged=()=>{buildVoicePicker();}}
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeNewModal();closeSheets()}if(e.key===' '&&document.getElementById('page-shoot')?.classList.contains('active')){e.preventDefault();togglePlayPause()}});
+  var si=document.getElementById('searchInput');if(si)si.addEventListener('input',function(){renderCreateCards(si.value)});
+  if(window.speechSynthesis){window.speechSynthesis.getVoices();window.speechSynthesis.onvoiceschanged=function(){buildVoicePicker();initDigitalHuman();}}
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeNewModal();closeSheets()}if(e.key===' '){var sp=document.getElementById('page-shoot');if(sp&&sp.classList.contains('active')){e.preventDefault();togglePlayPause()}}});
 });
 </script>
 </body>

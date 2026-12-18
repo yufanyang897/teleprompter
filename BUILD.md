@@ -1,47 +1,67 @@
-# 📺 智能提词器 — 部署指南
+# 星宫提词器 — 打包构建指南
 
-## 方式一：Gitee Pages（国内推荐，全功能）
+## 📱 项目结构
 
-免费、HTTPS、语音识别可用、不需要科学上网。
-
-👉 **详细步骤见：[deploy-gitee.md](deploy-gitee.md)**
+```
+星宫提词器/
+├── index.html          ← 主应用（单文件 SPA，4762行）
+├── www/                ← Capacitor 同步目标
+├── android/            ← Android 原生项目
+├── ios/                ← iOS 原生项目
+├── capacitor.config.json
+├── manifest.json       ← PWA 配置
+├── sw.js               ← Service Worker（离线缓存）
+└── package.json
+```
 
 ---
 
-## 方式二：局域网快速启动
+## 🤖 构建 Android APK
 
-双击 `start.bat`，iPhone 连同一 WiFi，Safari 访问显示的地址。
+### 本机构建
 
-> ⚠️ 局域网是 HTTP，语音识别不可用，但手动匀速滚动完全正常
+```bash
+# 1. 安装依赖
+npm install
+
+# 2. 同步 web 资源到原生项目
+npm run sync
+
+# 3. 构建 APK
+cd android
+set JAVA_HOME=C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot
+gradlew assembleDebug
+```
+
+APK 输出: `android/app/build/outputs/apk/debug/app-debug.apk`
+
+### 用 Android Studio 打开（可视化构建）
+
+```bash
+npm run android
+```
 
 ---
 
-## 方式三：Capacitor 打包原生 APP
+## 🍎 构建 iOS IPA
 
-打包成 `.ipa`（iOS）或 `.apk`，可上架 App Store。
+> 需要 macOS + Xcode 15+
 
 ```bash
 npm install
-
-# iOS（需要 Mac + Xcode + Apple Developer）
-npx cap add ios && npx cap open ios
-
-# Android（需要 Android Studio）
-npx cap add android && npx cap open android
+npm run ios
 ```
 
-Xcode 中需手动添加：`Privacy - Microphone Usage Description = "需要使用麦克风进行语音识别"`
+在 Xcode 中 Archive → 导出 IPA。
 
 ---
 
-## 语音识别兼容性
+## 🔄 日常开发流程
 
-| 平台 | 浏览器 | 语音识别 |
-|------|--------|----------|
-| iOS 14.5+ | Safari | ✅ 支持 |
-| iOS 14.5+ | Chrome | ⚠️ 部分支持 |
-| Android | Chrome | ✅ 支持 |
-| Android | 微信内置浏览器 | ❌ 不支持 |
-| 桌面 | Chrome/Edge | ✅ 支持 |
+修改 `index.html` 后：
 
-> 微信内置浏览器不支持，请用 Safari 或 Chrome 打开。
+```bash
+npm run sync    # 同步 → www/ → android/ + ios/
+npm run android # 同步 + 打开 Android Studio
+npm run ios     # 同步 + 打开 Xcode
+```

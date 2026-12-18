@@ -1,0 +1,6 @@
+numpy
+torch
+ffmpeg-python
+opencv-python
+# 注意：Tkinter 通常随 Python 安装，无需 pip 安装
+# 另外需安装或准备 Wav2Lip 仓库与对应 checkpoint，以及本地 TTS（如 Coqui TTS）
