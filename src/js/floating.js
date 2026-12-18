@@ -1,10 +1,12 @@
 /**
  * 真·悬浮提词控制器（全平台真跨 App 悬浮）
- * - Android App：调用原生 FloatingTeleprompterService（SYSTEM_ALERT_WINDOW），浮于抖音/快手/剪映/相机上方
- * - iPhone Safari：Canvas -> Video 画中画 (PiP) + setInterval 后台保活驱动帧，切到抖音/快手/苹果相机后持续丝滑滚动不卡顿！
- * - 桌面 Chrome/Edge：Document PiP / Video PiP / 页内悬浮窗
+ * - Android App：原生 FloatingTeleprompterService（SYSTEM_ALERT_WINDOW），浮于抖音/快手/剪映/相机上方
+ * - iPhone Safari：极速 WebCodecs 硬编真 H.264 MP4 画中画！交由 iOS 系统媒体进程解码，切后台永不黑屏/不掉画面，
+ *   支持系统画中画播放/暂停/快退10秒与实时 playbackRate 调速！（注：苹果自带系统「相机」App 会屏蔽所有画中画，直接拍摄请用本软件「拍摄提词」）
+ * - 桌面 Chrome/Edge：Document PiP / MP4 PiP / 页内浮窗
  */
 import { NativeBridge, isAndroidNative } from './bridge.js';
+import { encodeTeleprompterMp4, supportsWebCodecsMp4 } from './pipMp4Encoder.js';
 
 const SIZE_PRESETS = {
   sm: { widthDp: 270, heightDp: 150, label: '紧凑小窗' },
@@ -30,15 +32,10 @@ export class FloatingController {
     this.pipWin = null;
     this.textColor = '#ffffff';
 
-    // iPhone / 浏览器 Canvas Video 画中画悬浮状态（使用 setInterval 防后台挂起）
-    this.vpipCanvas = null;
-    this.vpipCtx = null;
-    this.vpipVideo = null;
-    this.vpipTimerId = null;
-    this.vpipLastMs = 0;
-    this.vpipPlaying = false;
-    this.vpipOffset = 0;
-    this.vpipLines = [];
+    // iPhone 真·MP4 画中画缓存
+    this.mp4CacheKey = '';
+    this.mp4BlobUrl = '';
+    this.mp4Encoding = false;
   }
 
   setScript(text) {
@@ -48,9 +45,7 @@ export class FloatingController {
     if (isAndroidNative() && this.isRunning) {
       NativeBridge.updateFloating({ text: this.scriptText });
     }
-    if (this.vpipCanvas) {
-      this.rebuildVpipLines();
-    }
+    this.invalidateMp4IfChanged();
   }
 
   setTextColor(hex) {
@@ -60,6 +55,7 @@ export class FloatingController {
     if (isAndroidNative() && this.isRunning) {
       NativeBridge.updateFloating({ textColor: this.textColor });
     }
+    this.invalidateMp4IfChanged();
   }
 
   setSizePreset(key) {
@@ -85,22 +81,45 @@ export class FloatingController {
     };
   }
 
+  getMp4Key(cfg) {
+    return `${cfg.text}|${cfg.fontSize}|${cfg.textColor}|${cfg.mirror ? 1 : 0}`;
+  }
+
+  invalidateMp4IfChanged() {
+    const cfg = this.getConfig();
+    if (this.mp4CacheKey && this.mp4CacheKey !== this.getMp4Key(cfg)) {
+      this.mp4CacheKey = '';
+      if (this.mp4BlobUrl) {
+        URL.revokeObjectURL(this.mp4BlobUrl);
+        this.mp4BlobUrl = '';
+      }
+      const box = document.getElementById('iosPipReadyBox');
+      if (box) box.classList.add('hidden');
+      this.updateStartBtn();
+    }
+  }
+
   async refreshPermissionBadge() {
     const el = document.getElementById('floatPermStatus');
     const btn = document.getElementById('btnRequestOverlay');
+    const iosTip = document.getElementById('iosCameraPipNote');
     if (!el) return;
+
     if (!isAndroidNative()) {
       if (btn) btn.classList.add('hidden');
       if (isIOSDevice()) {
-        el.textContent = '🍎 iPhone 画中画保活悬浮：切到抖音/快手/相机也能持续滚动';
+        el.textContent = '🍎 iPhone 真·MP4画中画（硬编视频流，切后台不黑屏）';
         el.className = 'text-[11px] text-emerald-400';
+        if (iosTip) iosTip.classList.remove('hidden');
       } else {
         el.textContent = '🌐 浏览器画中画模式：支持跨窗口悬浮提词';
         el.className = 'text-[11px] text-[#60a5fa]';
+        if (iosTip) iosTip.classList.add('hidden');
       }
       return;
     }
     if (btn) btn.classList.remove('hidden');
+    if (iosTip) iosTip.classList.add('hidden');
     const { granted } = await NativeBridge.checkOverlayPermission();
     if (granted) {
       el.textContent = '✅ 系统悬浮窗权限已授予，可浮于任意 App 上方';
@@ -122,6 +141,7 @@ export class FloatingController {
   async start() {
     const cfg = this.getConfig();
 
+    // 1. Android 原生系统悬浮窗
     if (isAndroidNative()) {
       const perm = await NativeBridge.checkOverlayPermission();
       if (!perm.granted) {
@@ -140,6 +160,7 @@ export class FloatingController {
       return false;
     }
 
+    // 2. 桌面 Chrome/Edge 优先 Document PiP
     if (!isIOSDevice() && window.documentPictureInPicture?.requestWindow) {
       try {
         await this.openDocumentPiP(cfg);
@@ -149,22 +170,117 @@ export class FloatingController {
       } catch {}
     }
 
-    try {
-      const pipOk = await this.openCanvasVideoPiP(cfg);
-      if (pipOk) {
-        this.isRunning = true;
-        this.updateStartBtn();
-        this.onToast?.('🍎 画中画悬浮已开启！直接切回桌面打开抖音/相机，点画中画暂停键可控制滚动');
-        return true;
+    // 3. iPhone / 浏览器：真·硬编 H.264 MP4 画中画（彻底解决切后台黑屏/无画面！）
+    if (supportsWebCodecsMp4()) {
+      const key = this.getMp4Key(cfg);
+      const videoEl = document.getElementById('iosPipVideo');
+
+      // 如果当前台词的 MP4 已经编码缓存好了：同步手势内 0ms 弹出真画中画！
+      if (this.mp4CacheKey === key && this.mp4BlobUrl && videoEl) {
+        return await this.launchMp4VideoPiP(videoEl, cfg.speed);
       }
-    } catch (err) {
-      console.warn('Video PiP fallback:', err);
+
+      // 首次编码：约 0.5~1.5 秒极速生成真 MP4
+      if (this.mp4Encoding) return false;
+      this.mp4Encoding = true;
+      const startBtn = document.getElementById('floatStartBtn');
+      if (startBtn) startBtn.textContent = '⏳ 生成防黑屏视频 0%...';
+
+      try {
+        const blob = await encodeTeleprompterMp4({
+          text: cfg.text,
+          fontSize: cfg.fontSize,
+          textColor: cfg.textColor,
+          mirror: cfg.mirror,
+          onProgress: (pct) => {
+            if (startBtn) startBtn.textContent = `⏳ 生成防黑屏视频 ${pct}%...`;
+          },
+        });
+
+        if (this.mp4BlobUrl) URL.revokeObjectURL(this.mp4BlobUrl);
+        this.mp4BlobUrl = URL.createObjectURL(blob);
+        this.mp4CacheKey = key;
+
+        const readyBox = document.getElementById('iosPipReadyBox');
+        if (readyBox) readyBox.classList.remove('hidden');
+
+        if (videoEl) {
+          videoEl.src = this.mp4BlobUrl;
+          videoEl.loop = true;
+          videoEl.muted = true;
+          videoEl.playbackRate = Math.max(0.4, Math.min(3.5, cfg.speed));
+          this.bindIosPipVideoEvents(videoEl);
+          await videoEl.play().catch(() => {});
+
+          // 尝试立刻弹出画中画；如果 iOS 因编码耗时 1 秒消耗了手势授权，按钮会变为「🫧 弹出画中画」再点一下 0ms 必弹窗！
+          const popped = await this.launchMp4VideoPiP(videoEl, cfg.speed, true);
+          if (!popped) {
+            this.updateStartBtn();
+            this.onToast?.('✅ 防黑屏画中画视频已就绪！请再点一下「🫧 弹出画中画」立即悬浮');
+          }
+          return popped;
+        }
+      } catch (err) {
+        console.warn('MP4 PiP encode failed:', err);
+        this.onToast?.(`⚠️ 画中画生成失败：${err.message}`);
+      } finally {
+        this.mp4Encoding = false;
+        if (!this.isRunning) this.updateStartBtn();
+      }
     }
 
+    // 4. 兜底页内浮窗
     this.openWebFallbackWindow(cfg);
     this.isRunning = true;
     this.updateStartBtn();
     return true;
+  }
+
+  bindIosPipVideoEvents(videoEl) {
+    if (videoEl._xgBound) return;
+    videoEl._xgBound = true;
+    videoEl.addEventListener('leavepictureinpicture', () => {
+      this.isRunning = false;
+      this.updateStartBtn();
+    });
+    videoEl.addEventListener('webkitpresentationmodechanged', () => {
+      const inPip = videoEl.webkitPresentationMode === 'picture-in-picture';
+      this.isRunning = inPip;
+      this.updateStartBtn();
+    });
+  }
+
+  async launchMp4VideoPiP(videoEl, speed, silentFail = false) {
+    try {
+      videoEl.muted = true;
+      videoEl.playbackRate = Math.max(0.4, Math.min(3.5, speed || 1.5));
+      if (videoEl.paused) {
+        await videoEl.play();
+      }
+
+      if (typeof videoEl.webkitSetPresentationMode === 'function' &&
+          typeof videoEl.webkitSupportsPresentationMode === 'function' &&
+          videoEl.webkitSupportsPresentationMode('picture-in-picture')) {
+        videoEl.webkitSetPresentationMode('picture-in-picture');
+        this.isRunning = true;
+        this.updateStartBtn();
+        this.onToast?.('🍎 真·MP4画中画已弹出！切到抖音/快手/小红书持续滚动不黑屏');
+        return true;
+      }
+
+      if (document.pictureInPictureEnabled && typeof videoEl.requestPictureInPicture === 'function') {
+        await videoEl.requestPictureInPicture();
+        this.isRunning = true;
+        this.updateStartBtn();
+        this.onToast?.('🫧 画中画悬浮已弹出！');
+        return true;
+      }
+    } catch (err) {
+      if (!silentFail) {
+        this.onToast?.('💡 请直接点上方预览视频右下角的「画中画」图标弹出悬浮窗');
+      }
+    }
+    return false;
   }
 
   async stop() {
@@ -176,7 +292,18 @@ export class FloatingController {
       try { this.pipWin.close(); } catch {}
       this.pipWin = null;
     }
-    this.stopCanvasVideoPiP();
+    const videoEl = document.getElementById('iosPipVideo');
+    if (videoEl) {
+      try {
+        if (document.pictureInPictureElement === videoEl) {
+          await document.exitPictureInPicture();
+        } else if (typeof videoEl.webkitSetPresentationMode === 'function' &&
+            videoEl.webkitPresentationMode === 'picture-in-picture') {
+          videoEl.webkitSetPresentationMode('inline');
+        }
+        videoEl.pause();
+      } catch {}
+    }
 
     this.webPlaying = false;
     if (this.webAnimId) {
@@ -189,31 +316,26 @@ export class FloatingController {
     this.onToast?.('已关闭悬浮提词窗');
   }
 
-  /**
-   * 遥控器直接操控悬浮窗（同时支持 Android 原生悬浮窗和 iPhone 画中画悬浮窗！）
-   */
   handleRemoteAction(action) {
     if (isAndroidNative()) {
       NativeBridge.controlFloating(action);
       return;
     }
-    if (this.vpipCanvas) {
-      if (action === 'toggle') this.vpipPlaying = !this.vpipPlaying;
-      else if (action === 'play') this.vpipPlaying = true;
-      else if (action === 'pause') this.vpipPlaying = false;
-      else if (action === 'reset') this.vpipOffset = 0;
-      else if (action === 'prev') this.vpipOffset = Math.max(0, this.vpipOffset - 120);
-      else if (action === 'next') this.vpipOffset += 120;
+    const videoEl = document.getElementById('iosPipVideo');
+    if (videoEl && this.mp4BlobUrl) {
+      if (action === 'toggle') videoEl.paused ? videoEl.play().catch(() => {}) : videoEl.pause();
+      else if (action === 'play') videoEl.play().catch(() => {});
+      else if (action === 'pause') videoEl.pause();
+      else if (action === 'reset') videoEl.currentTime = 0;
+      else if (action === 'prev') videoEl.currentTime = Math.max(0, videoEl.currentTime - 4);
+      else if (action === 'next') videoEl.currentTime = Math.min(videoEl.duration || 999, videoEl.currentTime + 4);
       else if (action === 'faster' || action === 'slower') {
         const el = document.getElementById('floatSpeed');
         if (el) {
           const d = action === 'faster' ? 0.2 : -0.2;
-          el.value = String(Math.max(0.4, Math.min(4.5, Math.round((parseFloat(el.value) + d) * 10) / 10)));
+          el.value = String(Math.max(0.4, Math.min(3.5, Math.round((parseFloat(el.value) + d) * 10) / 10)));
           this.syncLiveConfig();
         }
-      } else if (action === 'mirror') {
-        const chk = document.getElementById('floatMirrorChk');
-        if (chk) { chk.checked = !chk.checked; this.syncLiveConfig(); }
       }
     }
   }
@@ -232,9 +354,13 @@ export class FloatingController {
     if (fontVal) fontVal.textContent = `${cfg.fontSize}px`;
     if (opVal) opVal.textContent = `${cfg.opacity}%`;
 
-    if (this.vpipCanvas) {
-      this.rebuildVpipLines();
+    // 速度变化无需重新编码 MP4，直接实时改 playbackRate！
+    const videoEl = document.getElementById('iosPipVideo');
+    if (videoEl && this.mp4BlobUrl) {
+      videoEl.playbackRate = Math.max(0.4, Math.min(3.5, cfg.speed));
     }
+    this.invalidateMp4IfChanged();
+
     if (isAndroidNative() && this.isRunning) {
       await NativeBridge.updateFloating({
         fontSize: cfg.fontSize,
@@ -252,204 +378,23 @@ export class FloatingController {
     }
     const res = await NativeBridge.launchExternalApp(appKey);
     if (!res?.launched) {
-      this.onToast?.('💡 请直接手动切到抖音 / 快手 / 相机，画中画悬浮窗会保持置顶');
+      this.onToast?.('💡 请直接手动切到抖音 / 快手 / 小红书，画中画悬浮窗会保持置顶');
     }
   }
 
   updateStartBtn() {
     const btn = document.getElementById('floatStartBtn');
     if (!btn) return;
-    btn.textContent = this.isRunning ? '⏹ 关闭悬浮窗' : '🫧 开始悬浮提词';
-  }
-
-  // ==================== iPhone Safari 后台保活画中画悬浮提词 ====================
-
-  rebuildVpipLines() {
-    if (!this.vpipCtx || !this.vpipCanvas) return;
+    if (this.isRunning) {
+      btn.textContent = '⏹ 关闭悬浮窗';
+      return;
+    }
     const cfg = this.getConfig();
-    const cw = this.vpipCanvas.width;
-    const fontPx = Math.round(cfg.fontSize * 1.9);
-    const maxW = cw - 56;
-    this.vpipCtx.font = `600 ${fontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
-
-    const paragraphs = String(cfg.text || '请先选择台词').split('\n');
-    const lines = [];
-    for (const para of paragraphs) {
-      if (!para) {
-        lines.push('');
-        continue;
-      }
-      let cur = '';
-      for (const ch of para) {
-        const next = cur + ch;
-        if (this.vpipCtx.measureText(next).width > maxW && cur) {
-          lines.push(cur);
-          cur = ch;
-        } else {
-          cur = next;
-        }
-      }
-      if (cur) lines.push(cur);
+    if (!isAndroidNative() && this.mp4CacheKey === this.getMp4Key(cfg) && this.mp4BlobUrl) {
+      btn.textContent = '🫧 弹出画中画（已就绪）';
+    } else {
+      btn.textContent = '🫧 开始悬浮提词';
     }
-    this.vpipLines = lines;
-  }
-
-  async openCanvasVideoPiP(cfg) {
-    if (!HTMLCanvasElement.prototype.captureStream) return false;
-
-    this.stopCanvasVideoPiP();
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 340;
-    this.vpipCanvas = canvas;
-    this.vpipCtx = canvas.getContext('2d');
-    this.vpipOffset = 0;
-    this.vpipPlaying = true;
-    this.rebuildVpipLines();
-
-    // 先画首帧确保视频轨道立刻有效
-    this.drawVpipFrame(0);
-
-    const stream = canvas.captureStream(30);
-    const video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
-    video.style.cssText = 'position:fixed;width:4px;height:4px;opacity:0.01;pointer-events:none;bottom:0;right:0';
-    video.srcObject = stream;
-    document.body.appendChild(video);
-    this.vpipVideo = video;
-
-    video.addEventListener('pause', () => {
-      this.vpipPlaying = false;
-    });
-    video.addEventListener('play', () => {
-      this.vpipPlaying = true;
-      this.vpipLastMs = Date.now();
-    });
-    video.addEventListener('leavepictureinpicture', () => {
-      this.isRunning = false;
-      this.stopCanvasVideoPiP();
-      this.updateStartBtn();
-    });
-    video.addEventListener('webkitpresentationmodechanged', () => {
-      if (video.webkitPresentationMode !== 'picture-in-picture' && this.isRunning) {
-        this.isRunning = false;
-        this.stopCanvasVideoPiP();
-        this.updateStartBtn();
-      }
-    });
-
-    // 关键修复：使用 setInterval(33ms) 驱动 Canvas 刷新，避免 iPhone 切到抖音/相机后 rAF 被后台挂起导致停滚！
-    this.vpipLastMs = Date.now();
-    this.vpipTimerId = setInterval(() => {
-      if (!this.vpipCanvas) return;
-      const now = Date.now();
-      const dt = Math.min(0.25, Math.max(0, (now - this.vpipLastMs) / 1000));
-      this.vpipLastMs = now;
-      this.drawVpipFrame(dt);
-    }, 33);
-
-    await video.play();
-
-    if (typeof video.webkitSetPresentationMode === 'function' &&
-        typeof video.webkitSupportsPresentationMode === 'function' &&
-        video.webkitSupportsPresentationMode('picture-in-picture')) {
-      video.webkitSetPresentationMode('picture-in-picture');
-      return true;
-    }
-
-    if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
-      await video.requestPictureInPicture();
-      return true;
-    }
-
-    this.stopCanvasVideoPiP();
-    return false;
-  }
-
-  drawVpipFrame(dt) {
-    const ctx = this.vpipCtx;
-    const canvas = this.vpipCanvas;
-    if (!ctx || !canvas) return;
-    const cw = canvas.width;
-    const ch = canvas.height;
-    const cfg = this.getConfig();
-    const fontPx = Math.round(cfg.fontSize * 1.9);
-    const lineH = Math.round(fontPx * 1.48);
-
-    if (this.vpipPlaying && dt > 0) {
-      this.vpipOffset += cfg.speed * 52 * dt;
-      const maxScroll = Math.max(0, this.vpipLines.length * lineH + 100);
-      if (this.vpipOffset > maxScroll) this.vpipOffset = 0;
-    }
-
-    ctx.fillStyle = '#090b1a';
-    ctx.fillRect(0, 0, cw, ch);
-
-    const guideY = Math.round(ch * 0.34);
-    ctx.fillStyle = 'rgba(68, 124, 255, 0.55)';
-    ctx.fillRect(18, guideY, cw - 36, 2);
-
-    ctx.save();
-    if (cfg.mirror) {
-      ctx.translate(cw, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.font = `600 ${fontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-
-    const startY = guideY + 12 - this.vpipOffset;
-    for (let i = 0; i < this.vpipLines.length; i++) {
-      const y = startY + i * lineH;
-      if (y < -lineH || y > ch + lineH) continue;
-      const dist = Math.abs(y - guideY);
-      ctx.globalAlpha = dist < lineH * 0.9 ? 1 : 0.65;
-      ctx.fillStyle = this.textColor || '#ffffff';
-      ctx.fillText(this.vpipLines[i], cw / 2, y);
-    }
-    ctx.globalAlpha = 1;
-    ctx.restore();
-
-    const topG = ctx.createLinearGradient(0, 0, 0, 46);
-    topG.addColorStop(0, 'rgba(9,11,26,0.95)');
-    topG.addColorStop(1, 'rgba(9,11,26,0)');
-    ctx.fillStyle = topG;
-    ctx.fillRect(0, 0, cw, 46);
-
-    const botG = ctx.createLinearGradient(0, ch - 46, 0, ch);
-    botG.addColorStop(0, 'rgba(9,11,26,0)');
-    botG.addColorStop(1, 'rgba(9,11,26,0.95)');
-    ctx.fillStyle = botG;
-    ctx.fillRect(0, ch - 46, cw, 46);
-  }
-
-  stopCanvasVideoPiP() {
-    this.vpipPlaying = false;
-    if (this.vpipTimerId) {
-      clearInterval(this.vpipTimerId);
-      this.vpipTimerId = null;
-    }
-    if (document.pictureInPictureElement && document.pictureInPictureElement === this.vpipVideo) {
-      document.exitPictureInPicture().catch(() => {});
-    }
-    if (this.vpipVideo) {
-      try {
-        if (typeof this.vpipVideo.webkitSetPresentationMode === 'function' &&
-            this.vpipVideo.webkitPresentationMode === 'picture-in-picture') {
-          this.vpipVideo.webkitSetPresentationMode('inline');
-        }
-        this.vpipVideo.pause();
-        this.vpipVideo.srcObject?.getTracks()?.forEach((t) => t.stop());
-        this.vpipVideo.remove();
-      } catch {}
-      this.vpipVideo = null;
-    }
-    this.vpipCanvas = null;
-    this.vpipCtx = null;
   }
 
   async openDocumentPiP(cfg) {

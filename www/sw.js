@@ -1,5 +1,5 @@
 // 星宫提词器 v2.0 Service Worker（网络优先，确保手机端即时获取最新版本）
-const CACHE_NAME = 'xinggong-teleprompter-v4';
+const CACHE_NAME = 'xinggong-teleprompter-v5';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

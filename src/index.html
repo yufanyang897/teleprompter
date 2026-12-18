@@ -278,6 +278,24 @@
           <button id="btnRequestOverlay" class="text-[11px] text-[#60a5fa] shrink-0 btn-press">授权</button>
         </div>
 
+        <!-- iPhone 专属重要提示 + 一键切拍摄提词 -->
+        <div id="iosCameraPipNote" class="hidden rounded-xl bg-amber-500/10 border border-amber-400/25 px-3.5 py-2.5 space-y-1.5 text-[11px] text-amber-200/90 leading-relaxed">
+          <div>🍎 <b>苹果手机重要说明</b>：iOS 系统本身会禁止画中画浮在自带「相机」App 上方（所有提词器 App 都一样）。</div>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-white/65">• 拍原相机视频存相册 → 请直接用内置「拍摄提词」<br>• 配合抖音/快手/小红书/直播 → 点下方弹出防黑屏 MP4 画中画</span>
+            <button class="shrink-0 px-2.5 py-1.5 rounded-lg grad-blue text-white text-[11px] font-semibold btn-press" data-go="shoot">去拍摄提词</button>
+          </div>
+        </div>
+
+        <!-- iPhone 真·MP4 画中画播放器（编码就绪后显示，永不黑屏） -->
+        <div id="iosPipReadyBox" class="hidden card-dark rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-emerald-400 font-medium">✅ 防黑屏 MP4 画中画已就绪</span>
+            <span class="text-white/40">可点下方按钮或视频右下角图标弹出</span>
+          </div>
+          <video id="iosPipVideo" controls playsinline webkit-playsinline muted loop class="w-full rounded-xl bg-[#090b1a]" style="aspect-ratio:16/9"></video>
+        </div>
+
         <!-- 预览框 -->
         <div class="bg-[#121226] rounded-2xl border border-[#447cff]/30 p-4 h-36 overflow-y-auto">
           <div id="floatTextDisplay" class="text-white/90 text-[16px] leading-relaxed whitespace-pre-wrap">请先选择一条台词</div>
