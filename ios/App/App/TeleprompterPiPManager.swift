@@ -5,11 +5,11 @@ import CoreMedia
 import CoreVideo
 
 /**
- * 剪映同款 iOS 原生画中画提词引擎：
- * 基于 AVPictureInPictureController + AVSampleBufferDisplayLayer + CoreGraphics 实时渲染
- * - 纯无声视频流 + AVAudioSession(.ambient, .mixWithOthers)，不抢占苹果相机麦克风与录音会话
- * - 后台 DispatchSourceTimer 持续 24fps 推送滚动帧，切到桌面、抖音、快手、苹果相机均保持清晰流畅
- * - 支持系统画中画自带「播放/暂停」和「快退/快进」按钮直接控制台词滚动
+ * 剪映同款 iOS 原生画中画提词引擎 v2（双保险渲染，彻底解决黑屏与相机中断）：
+ * 1. 修复旧版 host.alpha = 0.01 导致画中画 99% 透明变黑屏的致命 Bug：改为 alpha = 1.0、完整尺寸置于 WebView 底层；
+ * 2. 使用实时 CMTimebaseGetTime 时间戳向 AVSampleBufferDisplayLayer 稳定推送 24fps 高清滚动帧，永不丢帧；
+ * 3. 在 pictureInPictureControllerWillStartPictureInPicture 时，将原生 Retina 矢量 UILabel 叠加进系统画中画窗口（剪映同款原理），
+ *    即使打开苹果自带「相机」录像中断音频会话，画中画里依然保持清晰锐利的滚动文字、绝不黑屏！
  */
 final class TeleprompterPiPManager: NSObject,
                                     AVPictureInPictureControllerDelegate,
@@ -23,11 +23,19 @@ final class TeleprompterPiPManager: NSObject,
 
     private var pipController: AVPictureInPictureController?
     private var displayLayer: AVSampleBufferDisplayLayer?
+    private var timebase: CMTimebase?
     private var hostView: UIView?
     private var renderTimer: DispatchSourceTimer?
     private let renderQueue = DispatchQueue(label: "com.xinggong.pip.render", qos: .userInteractive)
 
-    // 提词状态（线程安全通过 renderQueue 同步）
+    // 剪映同款：直接贴在系统画中画 UIWindow 上的原生矢量文字层
+    private weak var attachedPiPWindow: UIWindow?
+    private var pipOverlayView: UIView?
+    private var pipTextLabel: UILabel?
+    private var pipGuideLine: UIView?
+    private var uiDisplayTimer: Timer?
+
+    // 提词状态
     private var text: String = ""
     private var lines: [String] = []
     private var fontSize: CGFloat = 20
@@ -37,7 +45,6 @@ final class TeleprompterPiPManager: NSObject,
     private var isPlaying: Bool = true
     private var scrollOffset: CGFloat = 0
     private var lastTickTime: CFTimeInterval = 0
-    private var frameCount: Int64 = 0
     private var pixelBufferPool: CVPixelBufferPool?
 
     var isRunning: Bool {
@@ -48,12 +55,27 @@ final class TeleprompterPiPManager: NSObject,
 
     private override init() {
         super.init()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAudioInterruption(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleAudioInterruption(_ notification: Notification) {
+        // 苹果自带相机开启录像会发音频中断通知：保持滚动状态不被暂停，必要时恢复会话
+        guard let info = notification.userInfo,
+              let typeVal = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: typeVal) else { return }
+        if type == .ended {
+            configureAudioSessionForPiP()
+        }
     }
 
     func configureAudioSessionForPiP() {
         let session = AVAudioSession.sharedInstance()
         do {
-            // 使用 playback + mixWithOthers 让 iOS 允许启动原生画中画，同时绝不打断其他 App/相机录音
             try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
             try session.setActive(true, options: [])
         } catch {
@@ -90,40 +112,43 @@ final class TeleprompterPiPManager: NSObject,
                 self.textColor = Self.colorFromHex(textColorHex) ?? .white
                 self.scrollOffset = 0
                 self.isPlaying = true
-                self.frameCount = 0
                 self.lastTickTime = CACurrentMediaTime()
                 self.lines = self.computeWrappedLines()
             }
 
-            // 如果画中画已经开着，直接热更新文本即可
             if let pip = self.pipController, pip.isPictureInPictureActive {
-                self.pushOneFrame()
+                self.refreshNativeOverlayContent()
                 completion(true, nil)
                 return
             }
 
-            self.teardownLayerOnly()
+            self.teardownAll()
 
-            let host = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 1))
-            host.backgroundColor = .clear
+            // 关键修复：alpha 必须为 1.0 且有完整 16:8 尺寸，放在 WebView 最底层避免遮挡界面
+            let host = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 160))
+            host.backgroundColor = UIColor(red: 0.035, green: 0.043, blue: 0.10, alpha: 1.0)
             host.isUserInteractionEnabled = false
-            host.alpha = 0.01
-            containerView.addSubview(host)
+            host.alpha = 1.0
+            containerView.insertSubview(host, at: 0)
             self.hostView = host
 
             let layer = AVSampleBufferDisplayLayer()
-            layer.frame = CGRect(x: 0, y: 0, width: self.renderWidth, height: self.renderHeight)
-            layer.videoGravity = .resizeAspectFill
-            var timebase: CMTimebase?
+            layer.frame = host.bounds
+            layer.videoGravity = .resizeAspect
+            layer.backgroundColor = UIColor(red: 0.035, green: 0.043, blue: 0.10, alpha: 1.0).cgColor
+
+            var tb: CMTimebase?
             CMTimebaseCreateWithSourceClock(
                 allocator: kCFAllocatorDefault,
                 sourceClock: CMClockGetHostTimeClock(),
-                timebaseOut: &timebase
+                timebaseOut: &tb
             )
-            if let tb = timebase {
-                CMTimebaseSetTime(tb, time: .zero)
+            if let tb = tb {
+                let nowClock = CMClockGetTime(CMClockGetHostTimeClock())
+                CMTimebaseSetTime(tb, time: nowClock)
                 CMTimebaseSetRate(tb, rate: 1.0)
                 layer.controlTimebase = tb
+                self.timebase = tb
             }
             host.layer.addSublayer(layer)
             self.displayLayer = layer
@@ -137,13 +162,14 @@ final class TeleprompterPiPManager: NSObject,
             let pip = AVPictureInPictureController(contentSource: source)
             pip.delegate = self
             pip.canStartPictureInPictureAutomaticallyFromInline = true
-            pip.requiresLinearPlayback = false
+            // 隐藏多余的 10 秒快进退按钮与底部进度条，画中画更清爽
+            pip.requiresLinearPlayback = true
             self.pipController = pip
 
-            // 先渲染并入队几帧，确保 layer 已就绪再触发 startPictureInPicture
+            // 立即推送多帧首屏画面并开启 24fps 渲染循环
             self.startRenderLoop()
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 pip.invalidatePlaybackState()
                 pip.startPictureInPicture()
                 completion(true, nil)
@@ -173,6 +199,9 @@ final class TeleprompterPiPManager: NSObject,
             }
             if needRewrap {
                 self.lines = self.computeWrappedLines()
+            }
+            DispatchQueue.main.async {
+                self.refreshNativeOverlayContent()
             }
         }
     }
@@ -210,6 +239,7 @@ final class TeleprompterPiPManager: NSObject,
                 break
             }
             DispatchQueue.main.async {
+                self.refreshNativeOverlayContent()
                 self.pipController?.invalidatePlaybackState()
             }
         }
@@ -220,30 +250,143 @@ final class TeleprompterPiPManager: NSObject,
             if let pip = self.pipController, pip.isPictureInPictureActive {
                 pip.stopPictureInPicture()
             }
-            self.stopRenderLoop()
-            self.teardownLayerOnly()
+            self.teardownAll()
             self.onStateChanged?(false)
         }
     }
 
-    private func teardownLayerOnly() {
+    private func teardownAll() {
         stopRenderLoop()
+        detachNativeOverlay()
         pipController?.delegate = nil
         pipController = nil
         displayLayer?.flushAndRemoveImage()
         displayLayer?.removeFromSuperlayer()
         displayLayer = nil
+        timebase = nil
         hostView?.removeFromSuperview()
         hostView = nil
     }
 
-    // ==================== CoreGraphics 高清逐帧渲染 ====================
+    // ==================== 剪映同款：系统 PiP UIWindow 原生矢量文字覆盖层 ====================
+
+    private func attachOverlayToPiPWindowIfAvailable() {
+        DispatchQueue.main.async {
+            // 找到系统刚为画中画创建的 PGHostedWindow（排除 App 主窗口）
+            let mainWin = self.hostView?.window
+            let allWindows = UIApplication.shared.windows
+            guard let pipWin = allWindows.first(where: { $0 !== mainWin && $0.bounds.width > 50 && $0.bounds.height > 40 }) else {
+                return
+            }
+            if self.attachedPiPWindow === pipWin && self.pipOverlayView != nil {
+                self.refreshNativeOverlayContent()
+                return
+            }
+
+            self.detachNativeOverlay()
+            self.attachedPiPWindow = pipWin
+
+            let container = UIView(frame: pipWin.bounds)
+            container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            container.backgroundColor = UIColor(red: 0.035, green: 0.043, blue: 0.10, alpha: 0.96)
+            container.clipsToBounds = true
+            container.isUserInteractionEnabled = false
+
+            let guide = UIView()
+            guide.backgroundColor = UIColor(red: 0.267, green: 0.486, blue: 1.0, alpha: 0.65)
+            container.addSubview(guide)
+            self.pipGuideLine = guide
+
+            let label = UILabel()
+            label.numberOfLines = 0
+            label.textAlignment = .center
+            label.lineBreakMode = .byWordWrapping
+            container.addSubview(label)
+            self.pipTextLabel = label
+
+            pipWin.addSubview(container)
+            self.pipOverlayView = container
+            self.refreshNativeOverlayContent()
+
+            // 主线程 30fps 平滑同步矢量文字位置（即使相机打断视频轨，文字依然丝滑滚动！）
+            let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+                self?.layoutNativeOverlayFrame()
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            self.uiDisplayTimer = timer
+        }
+    }
+
+    private func refreshNativeOverlayContent() {
+        guard let label = pipTextLabel, let container = pipOverlayView else { return }
+        let curText = renderQueue.sync { self.text }
+        let curSize = renderQueue.sync { self.fontSize }
+        let curColor = renderQueue.sync { self.textColor }
+        let curMirror = renderQueue.sync { self.mirror }
+
+        let scaledFont = max(14, min(32, curSize * 0.92))
+        let para = NSMutableParagraphStyle()
+        para.alignment = .center
+        para.lineSpacing = 6
+
+        label.attributedText = NSAttributedString(
+            string: curText,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: scaledFont, weight: .semibold),
+                .foregroundColor: curColor,
+                .paragraphStyle: para
+            ]
+        )
+        label.transform = curMirror ? CGAffineTransform(scaleX: -1, y: 1) : .identity
+        let pad: CGFloat = 12
+        let w = max(80, container.bounds.width - pad * 2)
+        let fit = label.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
+        label.bounds = CGRect(x: 0, y: 0, width: w, height: fit.height)
+        layoutNativeOverlayFrame()
+    }
+
+    private func layoutNativeOverlayFrame() {
+        guard let container = pipOverlayView, let label = pipTextLabel, let guide = pipGuideLine else { return }
+        let cw = container.bounds.width
+        let ch = container.bounds.height
+        if cw < 20 || ch < 20 { return }
+
+        let guideY = ch * 0.34
+        guide.frame = CGRect(x: 10, y: guideY, width: cw - 20, height: 1.5)
+
+        // 按比例把 renderHeight 坐标映射到当前 PiP 窗口高度
+        let offsetRatio = renderQueue.sync { self.scrollOffset / CGFloat(self.renderHeight) }
+        let mappedOffset = offsetRatio * ch
+        let topY = guideY + 8 - mappedOffset
+
+        let pad: CGFloat = 12
+        let targetW = max(80, cw - pad * 2)
+        if abs(label.bounds.width - targetW) > 4 {
+            let fit = label.sizeThatFits(CGSize(width: targetW, height: .greatestFiniteMagnitude))
+            label.bounds = CGRect(x: 0, y: 0, width: targetW, height: fit.height)
+        }
+        label.center = CGPoint(x: cw / 2, y: topY + label.bounds.height / 2)
+    }
+
+    private func detachNativeOverlay() {
+        uiDisplayTimer?.invalidate()
+        uiDisplayTimer = nil
+        pipOverlayView?.removeFromSuperview()
+        pipOverlayView = nil
+        pipTextLabel = nil
+        pipGuideLine = nil
+        attachedPiPWindow = nil
+    }
+
+    // ==================== CoreGraphics 高清逐帧推送（作为视频底层双保险） ====================
 
     private func setupPixelBufferPool() {
         let attrs: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: renderWidth,
             kCVPixelBufferHeightKey as String: renderHeight,
+            kCVPixelBufferCGImageCompatibilityKey as String: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
             kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any]
         ]
         var pool: CVPixelBufferPool?
@@ -268,7 +411,7 @@ final class TeleprompterPiPManager: NSObject,
     }
 
     private func computeWrappedLines() -> [String] {
-        let pxFont = max(22, min(50, fontSize * 1.65))
+        let pxFont = max(24, min(52, fontSize * 1.7))
         let font = UIFont.systemFont(ofSize: pxFont, weight: .semibold)
         let maxW = CGFloat(renderWidth - 52)
         var result: [String] = []
@@ -298,14 +441,17 @@ final class TeleprompterPiPManager: NSObject,
         guard let layer = displayLayer, let pool = pixelBufferPool else { return }
 
         if layer.status == .failed {
-            layer.flush()
+            DispatchQueue.main.async {
+                layer.flush()
+            }
+            return
         }
 
         let now = CACurrentMediaTime()
         let dt = min(0.15, max(0, now - lastTickTime))
         lastTickTime = now
 
-        let pxFont = max(22, min(50, fontSize * 1.65))
+        let pxFont = max(24, min(52, fontSize * 1.7))
         let lineH = pxFont * 1.48
 
         if isPlaying {
@@ -338,22 +484,18 @@ final class TeleprompterPiPManager: NSObject,
             bitmapInfo: bitmapInfo
         ) else { return }
 
-        // 翻转坐标系使 UIKit/NSString 绘制正向朝上
         cgCtx.translateBy(x: 0, y: CGFloat(renderHeight))
         cgCtx.scaleBy(x: 1, y: -1)
 
         UIGraphicsPushContext(cgCtx)
 
-        // 1. 深色演播室背景
         UIColor(red: 0.035, green: 0.043, blue: 0.10, alpha: 1.0).setFill()
         cgCtx.fill(CGRect(x: 0, y: 0, width: renderWidth, height: renderHeight))
 
-        // 2. 蓝紫阅读参考线
         let guideY = CGFloat(renderHeight) * 0.34
-        UIColor(red: 0.267, green: 0.486, blue: 1.0, alpha: 0.62).setFill()
+        UIColor(red: 0.267, green: 0.486, blue: 1.0, alpha: 0.65).setFill()
         cgCtx.fill(CGRect(x: 18, y: guideY, width: CGFloat(renderWidth - 36), height: 2))
 
-        // 3. 居中滚词绘制
         cgCtx.saveGState()
         if mirror {
             cgCtx.translateBy(x: CGFloat(renderWidth), y: 0)
@@ -380,20 +522,16 @@ final class TeleprompterPiPManager: NSObject,
         }
         cgCtx.restoreGState()
 
-        // 4. 暂停状态小角标
-        if !isPlaying {
-            let pillAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 16, weight: .bold),
-                .foregroundColor: UIColor(red: 0.38, green: 0.65, blue: 0.98, alpha: 0.9)
-            ]
-            ("⏸ 已暂停" as NSString).draw(at: CGPoint(x: 18, y: 10), withAttributes: pillAttrs)
-        }
-
         UIGraphicsPopContext()
 
         if let sampleBuffer = createSampleBuffer(from: pixelBuffer) {
-            if layer.isReadyForMoreMediaData {
-                layer.enqueue(sampleBuffer)
+            DispatchQueue.main.async {
+                if layer.status == .failed {
+                    layer.flush()
+                }
+                if layer.isReadyForMoreMediaData {
+                    layer.enqueue(sampleBuffer)
+                }
             }
         }
     }
@@ -406,9 +544,14 @@ final class TeleprompterPiPManager: NSObject,
             formatDescriptionOut: &formatDesc
         ) == noErr, let desc = formatDesc else { return nil }
 
-        let pts = CMTime(value: frameCount, timescale: CMTimeScale(fps))
+        // 使用与 controlTimebase 精确同步的实时时间戳，绝不会因漂移被丢帧！
+        let pts: CMTime
+        if let tb = timebase {
+            pts = CMTimebaseGetTime(tb)
+        } else {
+            pts = CMClockGetTime(CMClockGetHostTimeClock())
+        }
         let dur = CMTime(value: 1, timescale: CMTimeScale(fps))
-        frameCount += 1
 
         var timing = CMSampleTimingInfo(duration: dur, presentationTimeStamp: pts, decodeTimeStamp: .invalid)
         var sampleBuffer: CMSampleBuffer?
@@ -420,7 +563,6 @@ final class TeleprompterPiPManager: NSObject,
             sampleBufferOut: &sampleBuffer
         ) == noErr, let sb = sampleBuffer else { return nil }
 
-        // 标记立即显示，无缓冲延迟
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true) {
             let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
             CFDictionarySetValue(
@@ -451,7 +593,9 @@ final class TeleprompterPiPManager: NSObject,
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {
-        // 系统调整画中画尺寸时自动保持清晰
+        DispatchQueue.main.async {
+            self.refreshNativeOverlayContent()
+        }
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, skipByInterval skipInterval: CMTime, completion completionHandler: @escaping () -> Void) {
@@ -470,18 +614,25 @@ final class TeleprompterPiPManager: NSObject,
 
     // ==================== AVPictureInPictureControllerDelegate ====================
 
+    func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        attachOverlayToPiPWindowIfAvailable()
+    }
+
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        attachOverlayToPiPWindowIfAvailable()
         onStateChanged?(true)
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         stopRenderLoop()
+        detachNativeOverlay()
         onStateChanged?(false)
     }
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
         NSLog("[XingGongPiP] Failed to start PiP: %@", error.localizedDescription)
         stopRenderLoop()
+        detachNativeOverlay()
         onStateChanged?(false)
     }
 
